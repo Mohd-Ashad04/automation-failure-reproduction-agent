@@ -1,130 +1,207 @@
-# Architecture
+# AFRA System Architecture
 
-## 1. Architectural rule
+> **Document Status:** Authoritative Architecture Specification
+> **Last Updated:** 2026-11-18
+> **Architecture Pattern:** Modular Monolith with Decoupled Control & Execution Planes
 
-The deterministic execution and verification path must work without an LLM. AI is an optional reasoning component that proposes hypotheses and approved experiments; application code validates every proposal and computes the outcome.
+---
 
-## 2. High-level flow
+## 1. Architectural Philosophy
 
-```text
-Playwright report + optional artifacts
-                |
-                v
-       Intake / validation
-                |
-                v
-       Evidence normalization
-                |
-                v
-       Failure signature builder
-                |
-                v
-   Hypotheses (rules first; LLM later)
-                |
-                v
-      Bounded experiment planner
-                |
-                v
-     Allowlisted Playwright runner
-                |
-                v
-       New run + collected evidence
-                |
-                v
-        Outcome comparison
-                |
-                v
-  JSON / Markdown investigation report
+1. **Deterministic Baseline First:** The core intake, normalization, failure signature computation, and evidence comparison pipelines must execute deterministically without an LLM. AI agents provide advanced reasoning (hypothesis ranking, experiment selection, RAG correlation), but application code enforces all invariants, validation, and outcome verification.
+2. **Modular Monolith:** A single, cohesive backend deployment with cleanly segregated domain boundaries. Avoid premature microservices while maintaining strict internal layering.
+3. **Decoupled Control & Execution Planes:** The cloud SaaS platform serves as the control plane (API, database, agent orchestration, reporting). Test reproduction execution occurs on an isolated execution plane (local runner / sandboxed worker).
+4. **Multi-Tenant by Design:** Every entity and operational query is scoped to an authenticated organization with defense-in-depth isolation via PostgreSQL Row-Level Security (RLS).
+
+---
+
+## 2. High-Level System Architecture
+
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│                              CLIENT TIER                               │
+│                                                                        │
+│   Next.js 14+ App Router (TypeScript, Tailwind, Shadcn/UI)             │
+│   - Engineering Dashboard, Live Investigation Stream, Reports          │
+└──────────────────────────────────┬─────────────────────────────────────┘
+                                   │ HTTPS / REST / WebSockets
+                                   ▼
+┌────────────────────────────────────────────────────────────────────────┐
+│                   CONTROL PLANE (FastAPI Backend)                      │
+│                                                                        │
+│  ┌───────────────────────┐  ┌───────────────────────┐                 │
+│  │     API Gateway       │  │   Auth & RBAC Layer   │                 │
+│  │ (FastAPI, Pydantic)   │  │   (JWT, Org Scoping)  │                 │
+│  └───────────┬───────────┘  └───────────┬───────────┘                 │
+│              │                          │                             │
+│  ┌───────────▼──────────────────────────▼───────────┐                 │
+│  │               Application Services               │                 │
+│  │ ├─ Report Intake Service   ├─ Investigation Svc  │                 │
+│  │ ├─ Evidence Normalization  ├─ Experiment Planner │                 │
+│  │ └─ RAG Retrieval Service   └─ Reporting Engine   │                 │
+│  └───────────┬──────────────────────────┬───────────┘                 │
+│              │                          │                             │
+│  ┌───────────▼───────────┐  ┌───────────▼───────────┐                 │
+│  │  AI Agent Framework   │  │ Domain Core (Pure)    │                 │
+│  │ (FSM, ModelProvider,  │  │ (Models, Signatures,  │                 │
+│  │  Ollama / Mock LLM)   │  │  Extractors, Hashes)  │                 │
+│  └───────────────────────┘  └───────────────────────┘                 │
+└──────────────────┬───────────────────────────────┬─────────────────────┘
+                   │ SQL / pgvector                │ Poll / Push Results
+                   ▼                               ▼
+┌──────────────────────────────────┐  ┌──────────────────────────────────┐
+│        DATA PERSISTENCE          │  │         EXECUTION PLANE          │
+│                                  │  │                                  │
+│  PostgreSQL 16 + pgvector        │  │  Local AFRA Runner (Isolated)    │
+│  - Multi-tenant with RLS         │  │  - Polls approved experiments    │
+│  - Failure signatures index      │  │  - Runs Playwright in container  │
+│  - Historical RAG embeddings     │  │  - Submits reproduction results  │
+└──────────────────────────────────┘  └──────────────────────────────────┘
 ```
 
-## 3. Proposed modules
+---
+
+## 3. Domain Module Responsibilities
+
+The codebase in `src/afra/` is organized into clean domain modules:
 
 ```text
 src/afra/
-  __init__.py
-  models.py                 # typed data contracts
-  intake/
-    report_loader.py        # validate and load report input
-  evidence/
-    normalize.py            # normalize report evidence
-    trace_reader.py         # supported trace evidence extraction
-  diagnosis/
-    rules.py                # deterministic initial classifications
-    hypotheses.py           # hypothesis data structure / ranking
-  experiments/
-    schema.py               # allowlisted experiment configuration
-    runner.py               # bounded test execution
-    budget.py               # time / attempt limits
-  verification/
-    signatures.py           # normalized failure signature
-    compare.py              # reproduced / not reproduced / inconclusive
-  reporting/
-    markdown.py
-    json_report.py
+├── api/                  # FastAPI routers, schemas, dependencies, middleware
+│   ├── routes/           # auth, projects, reports, investigations, runner
+│   ├── schemas/          # Pydantic v2 request and response contracts
+│   └── deps.py           # Database session, auth, and tenant dependencies
+├── db/                   # Database access, models, migrations
+│   ├── models/           # SQLAlchemy 2 declarative tables
+│   ├── repositories/     # Organization-scoped data access repositories
+│   └── session.py        # Async engine and session factory
+├── intake/               # Report and artifact loading
+│   └── report_loader.py  # Playwright JSON report validation and ingestion
+├── evidence/             # Normalization and signature generation
+│   ├── normalize.py      # Error cleaning, extraction, and hashing
+│   └── trace_reader.py   # Trace archive parsing (future)
+├── models.py             # Shared immutable domain contracts (dataclasses)
+├── ai/                   # AI engineering and agent workflows
+│   ├── providers/        # ModelProvider protocol, Ollama, OpenAI, Mock
+│   ├── workflows/        # Finite state machines: triage, hypothesis, planning
+│   └── prompts/          # Versioned prompt templates
+├── rag/                  # Retrieval-augmented generation
+│   ├── embeddings.py     # Local embedding generation
+│   └── retriever.py      # pgvector similarity search with tenant scoping
+├── runner/               # Reproduction runner
+│   ├── client.py         # Polling client communicating with backend
+│   └── executor.py       # Sandboxed Playwright test execution
+└── reporting/            # Audit-grade reporting
+    ├── markdown.py       # Engineering Markdown report builder
+    └── json_report.py    # Structured JSON investigation export
 ```
 
-The exact module boundaries can change when implementation evidence justifies it. Do not create empty layers solely to make the architecture look sophisticated.
+---
 
-## 4. Core data objects
+## 4. Control Plane vs. Execution Plane
 
-### Investigation
-- investigation ID
-- created time
-- input artifact references
-- status
-- experiment budget
-- experiment history
-- final outcome
+### Control Plane (Cloud / Server)
+- **Role:** Centralized coordination, persistence, user interaction, and AI reasoning.
+- **Responsibilities:**
+  - Authenticates users and enforces tenant boundaries.
+  - Ingests and normalizes uploaded Playwright JSON reports.
+  - Generates deterministic test-scoped and failure-mode signatures.
+  - Orchestrates AI agents to formulate grounded hypotheses.
+  - Generates bounded, allowlisted reproduction experiment recipes.
+  - Aggregates results and serves API endpoints to the web dashboard.
+- **Security Boundary:** The control plane **never** executes Playwright browsers or arbitrary shell commands.
 
-### Evidence item
-- evidence type
-- source artifact
-- timestamp or event index, if available
-- normalized content
-- redaction status
+### Execution Plane (Local Runner)
+- **Role:** Distributed, sandboxed test execution on the user's infrastructure.
+- **Responsibilities:**
+  - Authenticates with the control plane using an organization-scoped runner token.
+  - Polls for approved experiment jobs assigned to the organization.
+  - Validates that experiment configurations strictly conform to the static command allowlist.
+  - Executes the target test using local Playwright inside an isolated Docker container or sandboxed environment.
+  - Collects execution artifacts (new report, trace, logs) and securely submits results back to the control plane.
+- **Security Boundary:** Outbound network access is restricted to the target System Under Test (SUT). No access to host system credentials.
 
-### Hypothesis
-- category
-- description
-- supporting evidence references
-- contradicting evidence references
-- confidence / ranking with documented semantics
-- proposed approved experiment
+---
 
-### Experiment
-- experiment ID
-- configuration
-- start/end time
-- exit status
-- captured artifacts
-- budget consumed
-- outcome
+## 5. Core Data Flows
 
-### Reproduction outcome
-- `REPRODUCED`
-- `NOT_REPRODUCED`
-- `INCONCLUSIVE`
+### A. Failure Ingestion & Normalization Flow
+1. User or CI uploads a Playwright JSON report via `POST /api/v1/projects/{id}/reports`.
+2. `report_loader.py` validates file size (<10 MiB) and schema conformity, producing a `ParsedReport`.
+3. `normalize.py` transforms the report into `NormalizedReport` and `NormalizedTestEvidence`.
+4. Deterministic signatures are generated:
+   - `signature_hash`: test-scoped SHA-256 hash.
+   - `failure_mode_hash`: pure failure pattern SHA-256 hash.
+5. Ingestion service stores reports, normalized errors, and failure signatures in PostgreSQL with `organization_id`.
 
-The result must include the comparison rule and evidence used. Do not use a single LLM-generated confidence number as the verdict.
+### B. AI Investigation & Hypothesis Generation Flow
+1. User triggers an investigation via `POST /api/v1/investigations`.
+2. Investigation service retrieves failure evidence and queries `rag.retriever` for similar historical incidents in the same organization.
+3. Diagnostic AI agent formulated via `afra.ai.workflows` executes with the configured `ModelProvider`.
+4. The agent generates structured hypotheses, each citing explicit `evidence_id` anchors.
+5. The agent proposes a bounded reproduction experiment plan selecting only from registered experiment schemas.
+6. Hypotheses and experiment plans are persisted and rendered in the dashboard for human review.
 
-## 5. Execution boundaries
+### C. Reproduction Execution Flow
+1. User approves the experiment in the UI (`POST /api/v1/investigations/{id}/approve`).
+2. The local runner polls `POST /api/v1/runner/poll` and receives the approved experiment job.
+3. The runner executes the allowlisted Playwright test in an isolated environment with a hard execution budget (max 3 retries, timeout).
+4. The runner captures the result and submits it via `POST /api/v1/runner/results`.
+5. The backend normalizes the new run, computes its signature, and compares it against the original:
+   - Signatures match → `REPRODUCED`.
+   - Test passes → `NOT_REPRODUCED`.
+   - Unrelated error or insufficient signals → `INCONCLUSIVE`.
+6. Investigation report is finalized and exported in JSON and Markdown.
 
-- The model cannot supply arbitrary shell commands.
-- The runner accepts only registered experiment types and validated parameters.
-- Each experiment has a timeout and maximum attempt count.
-- The first version only runs tests against the local demo app.
-- Each scenario uses disposable or resettable test data.
-- External side effects are disabled by default.
-- A different error is not automatically treated as reproduction.
+---
 
-## 6. Storage plan
+## 6. Key Technology Decisions
 
-Start with file-based artifacts and SQLite metadata. Do not introduce PostgreSQL, vector search, or a message queue until a real requirement emerges. Store artifact metadata separately from potentially large trace files.
+| Area | Decision | Primary Rationale | Alternative Rejected |
+|---|---|---|---|
+| **Architecture** | Modular Monolith | Minimal deployment complexity for 3-day deadline; strict domain boundaries | Microservices (excessive operational overhead) |
+| **Database** | PostgreSQL 16 + pgvector | Relational integrity, Row-Level Security for multi-tenancy, vector search in single engine | SQLite (no RLS), MongoDB (no RLS/vector), Chroma (separate service) |
+| **API Layer** | FastAPI (Python 3.12) | Asynchronous performance, native Pydantic v2 validation, OpenAPI generation | Flask (sync, legacy), Django (heavyweight for API-first architecture) |
+| **Frontend** | Next.js 14 (App Router) | Modern React server components, type-safe API consumption, production UI ready | Vite/CRA (no server rendering, less structure) |
+| **LLM Provider** | Ollama (Local) + Cloud Fallback | Zero cost for development, local privacy, provider-agnostic abstraction | Cloud-only (requires paid API keys, violates constraints) |
+| **Reproduction** | Local Runner Agent | Secure execution on user's own environment; zero cloud compute cost for browser automation | Cloud browser grid (expensive, complex security boundaries) |
+## Task 007 — signed transaction authorization (2026-12-08)
 
-## 7. API and UI plan
+The former shared credential trusted writable organization/user GUCs and could read
+global identity rows. Revision `0006_signed_tenant_proof` separates `afra_auth`
+from `afra_runtime`. The API verifies JWTs, then uses the trusted authentication
+pool for user lookup, login, registration, membership lookup, and proof issuance.
+The data pool receives a database-generated HMAC-SHA256 proof bound to user,
+organization, PostgreSQL backend PID, full transaction ID, and a 60-second expiry.
+RLS verifies the MAC and membership before exposing tenant records. Old GUC values
+have no authorization effect.
 
-Do not begin with an API/UI. First prove the workflow as a Python CLI and library. Add FastAPI only after the core input/experiment/report contracts stabilize. Add React only if the CLI/report workflow demonstrates a user need that a UI solves.
+The signing key is generated in a private database table. Neither application
+login can SELECT it; only protected SECURITY DEFINER functions owned by the
+trusted migration owner use it. Runtime cannot invoke the issuer, read users or
+memberships, assume the auth role, or create schema objects. Auth has identity
+SELECT/INSERT and bootstrap privileges but no tenant evidence table grants.
+Forced RLS and composite tenant foreign keys remain active.
 
-## 8. Failure handling
+The defended attacker has arbitrary SQL and credentials for `afra_runtime`.
+The API process, authentication code/credential, function owner, and PostgreSQL
+administrator remain trusted. Compromise of those authorities is outside this
+guarantee. Proofs can be reused within the same top-level transaction, including
+savepoints, but not after commit/rollback or on another backend. Membership
+revocation follows PostgreSQL snapshot visibility. Pool rollback remains mandatory.
+Signature proof values must not be logged.
 
-Every stage must fail explicitly and preserve available evidence. If a trace is malformed, a rerun times out, or the comparison lacks enough signals, the investigation should report an error or `INCONCLUSIVE` rather than invent a diagnosis.
+Alternatives: separate tenant login roles provide identity through PostgreSQL
+authentication, but require per-tenant pools and credential provisioning. A shared
+role allowed to SET ROLE into every tenant would defeat that design. A separate
+identity service offers a wider process-compromise boundary but adds deployment
+infrastructure. The selected two-pool design fits the modular monolith and the
+explicit runtime-credential threat boundary.
+
+Local setup requires `AFRA_AUTH_DATABASE_URL` targeting the same PostgreSQL
+server/database as `AFRA_DATABASE_URL`, with login `afra_auth`; PostgreSQL fails
+closed if it is missing or mismatched. SQLite retains its existing test sessions
+and provides no cryptographic database isolation claim. Migration 0006 uses the
+PostgreSQL pgcrypto extension. Downgrading restores the weaker legacy boundary;
+only disposable databases were downgraded. Cluster login roles and pgcrypto are
+retained on downgrade, while the private key/schema/functions are removed.

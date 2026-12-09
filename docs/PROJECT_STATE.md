@@ -1,0 +1,144 @@
+# AFRA Project State & Health Ledger
+
+## Task 007 — completed 2026-12-09
+
+- Implemented separate trusted authentication pool and HMAC-signed transaction proofs in additive revision `0006_signed_tenant_proof`. Applied to `afra_dev` without deleting user data. Runtime identity-table access is revoked; arbitrary runtime SQL cannot issue proofs or read the database signing key.
+- PostgreSQL security tests moved from shared development-database fixtures into disposable databases with actual runtime and authentication logins. Prior role, redaction, FK, pool, and API assertions are retained in the stronger consolidated scenario; no legacy authorization bypass is used to make tests pass.
+- Final verification: 225 passed with PostgreSQL enabled; 223 passed and two PostgreSQL-only scenarios skipped in SQLite mode. The 15-case focused security suite includes disposable migration rollback/re-upgrade, forged/malformed/expired proofs, genuine proof replay on another backend, membership mismatch, old GUC forgery, identity/key/issuer denial, cross-tenant reads/writes, and full transaction replay denial. SQLite migration upgrade/downgrade/re-upgrade also passed. Ruff, strict Mypy (27 source files), pip check, and git diff whitespace check passed.
+- Live checks confirmed `afra_dev` at 0006 with restricted runtime/auth logins, no runtime identity/key/issuer access, and zero leftover Task 007 databases. Independent read-only review found no remaining critical forgery path under the agreed threat model. Its ACL, target validation, and legacy-setter recommendations were implemented; the configuration tests also prompted an early rejection of a misconfigured auth login.
+- Trusted boundary: API/authentication authority/database administrator. Runtime credentials and arbitrary SQL alone are untrusted. Public deployment controls from Task 006 remain outstanding.
+
+
+## Task 006 Adversarial Review — 2026-12-08
+
+- Fixed confirmed secret leaks for nested `aws_secret_access_key`, `serviceAccountKey`, `database_url`, `credential`, and `secretValue` fields, plus embedded URL passwords and AWS-style access-key IDs. Adversarial regression tests also keep an SQL-looking project name literal and reject a malformed organization header.
+- A disposable PostgreSQL database on the existing server exposed a migration failure: revision `0003` could not create an already-existing cluster-wide `afra_runtime` role. The revision now verifies and reuses a restricted role, and its downgrade leaves the shared login intact. A repeatable opt-in test covers base-to-head upgrade, rollback to `0004` and `0002`, re-upgrade, and record preservation.
+- Verification: 229 passed with live PostgreSQL and disposable migration tests enabled; 223 passed and six PostgreSQL-only tests skipped in SQLite mode. Ruff, strict Mypy (26 source files), and `git diff --check` passed. `afra_dev` stayed at `0005_membership_savepoints`; no disposable databases remain.
+- Release recommendation: **Not ready** for public demo or production deployment. Audited API paths use ORM/bound SQL and verify membership, but arbitrary SQL under `afra_runtime` can set tenant GUCs and read another organization by selecting its context. The runtime role can also SELECT the global users table. There is no distributed login/registration/upload rate control or verified HTTPS, host policy, deployment, backup, monitoring, or dependency security gate. A local private demonstration with synthetic data remains a separate, narrower option.
+
+
+## Task 005 Security Remediation — 2026-12-08
+
+- PostgreSQL `afra_dev` is at Alembic head `0005_membership_savepoints`. Revisions `0003`–`0005` add tenant-aware foreign keys, composite unique keys, role validation, a restricted `afra_runtime` login, forced RLS on five tenant tables, and a bootstrap-only membership insert policy. Live inspection confirmed seven tables, the tenant constraints, and six policies. Migration credentials are separate from runtime credentials.
+- API sessions use transaction-local user and organization settings. Membership is verified before organization context is set; project creation requires OWNER or ADMIN. The runtime login has no superuser, BYPASSRLS, schema CREATE, or migration UPDATE privilege.
+- An ASGI middleware bounds request bytes before multipart parsing for Content-Length and streamed bodies. Ingestion recursively redacts structured report secrets before normalization and persistence. Registration has a per-process rate limit and controlled duplicate-email response. JWT claim validation includes signature, expiry, issuer, audience, and required claims.
+- Verification: 226 passed with PostgreSQL tests enabled, including five live PostgreSQL security tests; 221 passed and five PostgreSQL-only tests skipped in SQLite mode. Ruff, strict Mypy (26 source files), and `git diff --check` passed. SQLite migration upgrade, downgrade to `0002`, and re-upgrade passed on a disposable database. No committed or uncommitted user data was reset.
+- PostgreSQL downgrade was not run against `afra_dev` because it would weaken active RLS and alter the existing schema; its downgrade path remains unverified on PostgreSQL.
+- Remaining security limits: PostgreSQL custom settings are writable by the runtime role, so RLS depends on parameterized application SQL and the verified membership boundary; arbitrary SQL execution under that role could forge tenant context. Registration limiting is local to one process. Redaction is pattern-based and cannot guarantee detection of every secret format. No production deployment or penetration test has been verified. **Not yet safe to claim production readiness or a public demo.**
+- Estimated follow-up before public exposure: about 1–2 engineering days for context-tamper hardening, shared rate limiting, deployment privilege review, and adversarial redaction tests; re-estimate after the deployment design is fixed.
+
+
+## Task 004 PostgreSQL Verification — 2026-12-07
+
+- Actual async SQLAlchemy connection verified PostgreSQL/asyncpg, database `afra_dev`, role `postgres`, and server address `127.0.0.1`.
+- Public schema was empty and revision was base. Reviewed and applied additive upgrades `0001_backend_mvp` and `0002_identity_membership`. Final revision equals repository head `0002_identity_membership`.
+- Verified all six application tables against model column types, nullability, primary keys, four foreign keys, and eight indexes (including unique email and user/organization indexes). No standalone unique constraints exist.
+- Replayed five existing API test functions against PostgreSQL using connection-bound sessions and savepoints inside outer rollback transactions. Schema/head, direct FK rejection, and rollback checks also passed (eight PostgreSQL checks total). All application tables remained empty after verification.
+- Full regression suite, including SQLite API fixtures, passed with 209 tests. Sandbox temporary-file permission errors required an elevated rerun. Ruff and strict Mypy passed (21 source files). Git diff whitespace check passed with existing line-ending warnings.
+- Application code and migration files required no changes. Independent read-only review confirmed additive upgrade safety.
+- Remaining security work includes RLS with a restricted application role, composite tenant-aware foreign keys, organization FKs, and role validation/enforcement. Current single-column FKs do not enforce matching organizations. PostgreSQL integration verification does not establish public-demo security readiness.
+
+
+> **Last Updated:** 2026-11-18 (Day 1 backend MVP implementation)
+> **Active Milestone:** Day 1 authentication and tenant isolation foundation
+> **Next Milestone:** Day 2 AI implementation after security review
+
+---
+
+## 1. Current Repository & Operational Health
+
+### Baseline Quality Metrics
+- **Automated Tests:** **202 passed** in 0.57s across 4 test suites (`tests/test_audit_signatures.py`, `tests/test_normalize.py`, `tests/test_real_report.py`, `tests/test_report_loader.py`).
+- **Code Linter (Ruff):** **Clean** (`All checks passed!`).
+- **Type Checker (Mypy):** **Clean** (`Success: no issues found in 6 source files` under strict mode).
+- **Whitespace / Formatting:** **Clean** (`git diff --check` passes with zero warnings).
+
+### Git Working Tree Status
+- **Active Branch:** `dev`
+- **Committed Baseline:** `dd32c8d feat: add Playwright report ingestion and failure normalization`
+- **Working Tree State:** Clean and deterministic. All Task 003A.1–003A.8 additions preserved.
+
+---
+
+## 2. Completed Capabilities (Verified Working)
+
+### A. Report Intake & Schema Validation
+- [`src/afra/intake/report_loader.py`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/src/afra/intake/report_loader.py):
+  - Safely loads Playwright JSON reporter outputs up to 10 MiB limit (`LoaderConfig`).
+  - Guards against oversized files, non-UTF8 encodings, and malformed structures.
+  - Extracts recursive suite hierarchies, spec definitions, test variants, and execution attempts.
+  - Resolves explicit `run_id` parameter or extracts `runId` from report metadata.
+
+### B. Failure Evidence Normalization & Stable Signatures
+- [`src/afra/evidence/normalize.py`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/src/afra/evidence/normalize.py):
+  - Normalizes ANSI styling codes, inconsistent line endings (`\r\n` -> `\n`), and path formats.
+  - Strips Windows drive letters and makes paths relative to project root deterministically.
+  - Classifies failures into conservative categories (`assertion_mismatch`, `timeout`, `locator_failure`, `navigation_failure`, `unknown`).
+  - Implements **two-level deterministic hashing** via SHA-256:
+    1. `signature_hash`: test-scoped signature for tracking the same test failure across executions.
+    2. `failure_mode_hash`: pure failure pattern signature excluding all test identity and line numbers.
+  - Implements **generic headline fallback scan** via `_GENERIC_HEADLINES`: scans `normalized_message` line-by-line for the first diagnostic line when headlines are generic or missing.
+  - Rejects empty/generic evidence cleanly with `is_sufficient=False` without fabricating synthetic headlines.
+  - Normalizes volatile retry counts (`<N> × locator resolved`) and timeouts (`Timeout <TIMEOUT>`).
+
+### C. Identity Model Decoupling
+- [`src/afra/models.py`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/src/afra/models.py):
+  - `TestIdentity`: captures logical test case location (`[project]::file::suite::title[::param]`).
+  - `ExecutionAttemptIdentity`: captures single execution run and retry attempt (`run:{run_id}::{test_key}@retry:{retry}`).
+  - `FailureSignature`: immutable failure representation.
+  - Complete architectural decoupling between logical test, execution attempt, and failure mode.
+
+---
+
+## 3. Newly Created Setup Deliverables (Master Setup)
+
+1. [`AGENTS.md`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/AGENTS.md): Authoritative engineering constitution governing architecture, backend, frontend, database, AI engineering, code quality, security, and context management.
+2. [`docs/THREAT_MODEL.md`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/docs/THREAT_MODEL.md): Comprehensive security constitution analyzing 15 primary threat vectors, trust boundaries, and design controls.
+3. **Specialized Codex Skills:**
+   - [`.agents/skills/afra-backend/SKILL.md`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/.agents/skills/afra-backend/SKILL.md): Backend, FastAPI, SQLAlchemy 2, Alembic, multi-tenancy.
+   - [`.agents/skills/afra-ai-engineering/SKILL.md`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/.agents/skills/afra-ai-engineering/SKILL.md): Agent workflows, ModelProvider abstraction, Ollama, pgvector RAG.
+   - [`.agents/skills/afra-security/SKILL.md`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/.agents/skills/afra-security/SKILL.md): Threat modeling, RBAC, tenant isolation, prompt injection defense.
+   - [`.agents/skills/afra-testing/SKILL.md`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/.agents/skills/afra-testing/SKILL.md): Testing strategies, regression preservation, AI evaluation.
+   - [`.agents/skills/afra-release/SKILL.md`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/.agents/skills/afra-release/SKILL.md): Docker multi-stage builds, CI/CD automation, zero-cost deployment.
+4. **Specialized Codex Agents:**
+   - [`.codex/config.toml`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/.codex/config.toml): Root agent configuration with max 3 concurrent threads and global rules.
+   - [`.codex/agents/repo_auditor.toml`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/.codex/agents/repo_auditor.toml): Read-only architectural, dependency, and coverage auditor.
+   - [`.codex/agents/security_reviewer.toml`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/.codex/agents/security_reviewer.toml): Read-only security, authentication, and tenant isolation reviewer.
+5. **Project Documentation:**
+   - [`docs/ARCHITECTURE.md`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/docs/ARCHITECTURE.md): Modular monolith, control/execution plane decoupling, and data flows.
+   - [`docs/API_CONTRACTS.md`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/docs/API_CONTRACTS.md): Complete REST contracts for auth, projects, reports, investigations, and runner.
+   - [`docs/EXECUTION_PLAN.md`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/docs/EXECUTION_PLAN.md): 72-hour delivery plan, daily time allocations, and P0/P1/P2 priorities.
+   - [`docs/DECISIONS.md`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/docs/DECISIONS.md): Architectural decision records (D-001 through D-005).
+   - [`docs/DAILY_LOG.md`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/docs/DAILY_LOG.md): Engineering activity log.
+   - [`scripts/verify.ps1`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/scripts/verify.ps1): Automated non-destructive verification script.
+
+---
+
+## 4. Current Blockers & Active Risks
+
+- **Active Blockers:** None.
+- **Active Risks:**
+  - *Risk 1 (Execution Timeline):* 72-hour window is tight; requires strict adherence to P0 priority list and avoiding non-essential features.
+  - *Risk 2 (Cloud Demo Dependency):* Public deployment must be verified early on free-tier infrastructure (e.g. Supabase + Railway/Render) without relying on local machine availability.
+
+---
+
+## 5. Immediate Next Action
+
+**Next:** verify PostgreSQL behavior and implement/test RLS before any production deployment.
+
+## 6. Day 1 Backend MVP Progress
+
+- Added an async FastAPI application, SQLAlchemy 2 models/session management, and an Alembic migration for projects, reports, and normalized failures.
+- Added project create/list, bounded Playwright JSON report ingestion, report list/detail, and failure retrieval endpoints under `/api/v1`.
+- Report ingestion calls the existing `load_report` and `normalize_report` pipeline. Persisted statistics and normalized evidence are scrubbed for common bearer tokens, API keys, passwords, secrets, and cookie values.
+- SQLite is the local default (`sqlite+aiosqlite:///./afra.db`). PostgreSQL is configured with `AFRA_DATABASE_URL` using the included asyncpg driver.
+- Verification: 206 tests pass; Ruff passes; strict Mypy passes for 15 source files; Alembic SQLite upgrade and downgrade pass; `git diff --check` passes.
+- Security limitation: current organization scoping reads `X-Organization-ID`; it is not authenticated. Do not expose this API to untrusted users until server-verified identity, membership checks, and PostgreSQL RLS are implemented. The API MVP has no login/JWT flow.
+- Existing uncommitted Task 003A.1–003A.8 files remain in place and were not reverted.
+
+### Authentication and Membership Update
+
+- Added registration/login with normalized unique email, Argon2id password hashes, and HS256 JWT access tokens validated for signature, expiration, issuer, and audience. `AFRA_JWT_SECRET` (32+ chars), `AFRA_JWT_ISSUER`, and `AFRA_JWT_AUDIENCE` are mandatory; missing values fail closed.
+- Added User, Organization, and OrganizationMembership models with owner/admin/member roles. Protected endpoints derive organization scope only after bearer-token verification and membership lookup; a supplied organization header cannot grant membership.
+- Added migration `0002_identity_membership` and API security tests. PostgreSQL was not available; RLS is not implemented or verified. Application authorization remains mandatory.

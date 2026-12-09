@@ -236,6 +236,7 @@ class ParsedReport:
         config_file: Path to the Playwright config used for the run.
         root_dir: Root directory of the test project, if reported.
         source_file: Path to the report file that was loaded.
+        run_id: Explicit execution run identifier, if supplied.
     """
 
     suites: tuple[TestSuite, ...] = ()
@@ -244,6 +245,7 @@ class ParsedReport:
     config_file: str | None = None
     root_dir: str | None = None
     source_file: str = ""
+    run_id: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -341,17 +343,122 @@ class NormalizedError:
 
 
 @dataclass(frozen=True)
+class TestIdentity:
+    """Provenance data identifying which logical test produced a piece of evidence.
+
+    This captures *where* and *which* logical test case is defined, separate from
+    individual execution attempts (retries, runs) and the failure mode itself.
+
+    Attributes:
+        test_title: Spec-level test title (e.g. "failing test: status has expected text").
+        suite_title: Enclosing suite title or describe hierarchy, if known.
+        file: Normalized relative file path (POSIX-style forward slashes).
+        line: Source line number of the assertion or spec declaration (provenance only).
+        project_name: Playwright project name (e.g. "chromium", "firefox"), if reported.
+        parameter: Parameter identifier or annotation string for parameterized tests, if any.
+        test_key: Canonical composite key for logical test case comparison.
+    """
+
+    __test__ = False
+    test_title: str
+    suite_title: str | None = None
+    file: str | None = None
+    line: int | None = None
+    project_name: str | None = None
+    parameter: str | None = None
+
+    @property
+    def test_key(self) -> str:
+        """Canonical composite key for logical test identity comparison.
+
+        Format: ``[project]::file::suite::test_title[::parameter]``, with missing parts omitted.
+        """
+        parts: list[str] = []
+        if self.project_name:
+            parts.append(f"[{self.project_name}]")
+        if self.file:
+            parts.append(self.file)
+        if self.suite_title:
+            parts.append(self.suite_title)
+        parts.append(self.test_title)
+        if self.parameter:
+            parts.append(f"[{self.parameter}]")
+        return "::".join(parts)
+
+
+@dataclass(frozen=True)
+class ExecutionAttemptIdentity:
+    """Identity of an individual execution attempt of a logical test.
+
+    Differentiates between the initial execution (retry 0) and subsequent
+    retries within the same run or across distinct execution runs, without
+    conflating the attempt with the underlying logical test definition or the
+    observed failure evidence.
+
+    Attributes:
+        test_identity: The logical test identity.
+        retry: Zero-based retry counter (0 for initial run).
+        worker_index: Worker index that executed the attempt, if reported.
+        run_id: Explicit identifier of the test execution run, if provided.
+            When None, indicates that run identification is unavailable.
+    """
+
+    __test__ = False
+    test_identity: TestIdentity
+    retry: int = 0
+    worker_index: int | None = None
+    run_id: str | None = None
+
+    @property
+    def has_run_id(self) -> bool:
+        """Whether an explicit run identifier was provided."""
+        return self.run_id is not None
+
+    @property
+    def attempt_key(self) -> str:
+        """Canonical key for an execution attempt.
+
+        Format:
+        - When run_id is available: ``run:{run_id}::{test_key}@retry:{retry}``
+        - When run_id is unavailable: ``{test_key}@retry:{retry}``
+        """
+        if self.run_id is not None:
+            return f"run:{self.run_id}::{self.test_identity.test_key}@retry:{self.retry}"
+        return f"{self.test_identity.test_key}@retry:{self.retry}"
+
+    def failure_attempt_key(self, signature_hash: str) -> str:
+        """Composite key binding this attempt to an observed failure signature."""
+        return f"{self.attempt_key}#[{signature_hash}]"
+
+
+@dataclass(frozen=True)
 class FailureSignature:
     """Deterministic failure signature for comparing test failures across runs.
 
+    Two kinds of hash are provided:
+
+    - ``signature_hash``: Test-scoped signature including test identity fields
+      (test_title, test_file).  Answers "is it the same failure in the same test?"
+    - ``failure_mode_hash``: Pure failure-mode signature excluding test identity
+      and source-line provenance.  Answers "is it the same *kind* of failure
+      regardless of which test produced it?"
+
+    A matching signature establishes that two runs exhibited the same *observable*
+    failure characteristics.  It does **not** prove that the underlying root cause
+    is identical.
+
     Attributes:
-        signature_hash: SHA-256 hex digest representing the canonical signature,
+        signature_hash: SHA-256 hex digest of the test-scoped canonical signature,
             or empty string if evidence is insufficient.
         canonical_text: Canonical deterministic string before hashing (for auditing).
         category: Failure category used in the signature.
-        contributing_fields: Tuple of field names that were included in the signature.
+        contributing_fields: Tuple of field names included in the test-scoped signature.
         is_sufficient: Whether the evidence was sufficient to generate a stable signature.
         reason: Diagnostic reason if evidence was insufficient.
+        failure_mode_hash: SHA-256 hex digest of the failure-mode-only canonical
+            signature (excludes ``test_title``, ``test_file``, ``line``).
+        failure_mode_text: Canonical JSON of failure-mode-only fields (for auditing).
+        failure_mode_fields: Tuple of field names included in the failure-mode hash.
     """
 
     signature_hash: str
@@ -360,6 +467,9 @@ class FailureSignature:
     contributing_fields: tuple[str, ...]
     is_sufficient: bool = True
     reason: str | None = None
+    failure_mode_hash: str = ""
+    failure_mode_text: str = ""
+    failure_mode_fields: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -375,6 +485,8 @@ class NormalizedTestEvidence:
         errors: Tuple of normalized errors captured during the attempt.
         primary_error: The primary normalized error, if any.
         signature: Deterministic failure signature, or None if the test did not fail.
+        test_identity: Provenance data identifying the test, or None if not resolvable.
+        failure_identity: Composite string ``test_key#[signature_hash]`` for tracing.
         source_path: Breadcrumb path to original result in report.
         attachments: Tuple of attachments from the result.
         stdout: Cleaned stdout lines.
@@ -389,10 +501,14 @@ class NormalizedTestEvidence:
     errors: tuple[NormalizedError, ...] = ()
     primary_error: NormalizedError | None = None
     signature: FailureSignature | None = None
+    test_identity: TestIdentity | None = None
+    attempt_identity: ExecutionAttemptIdentity | None = None
+    failure_identity: str | None = None
     source_path: str = ""
     attachments: tuple[AttachmentRef, ...] = ()
     stdout: tuple[str, ...] = ()
     stderr: tuple[str, ...] = ()
+    run_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -405,6 +521,7 @@ class NormalizedReport:
         source_file: Original report file path.
         config_file: Configuration file, if reported.
         stats: Run statistics from report.
+        run_id: Explicit execution run identifier, if supplied.
     """
 
     tests: tuple[NormalizedTestEvidence, ...] = ()
@@ -412,3 +529,4 @@ class NormalizedReport:
     source_file: str = ""
     config_file: str | None = None
     stats: ReportStats | None = None
+    run_id: str | None = None

@@ -349,13 +349,15 @@ class TestFailureSignatures:
             line=42,
             headline="TimeoutError: 30000ms exceeded",
         )
+        # line is excluded from signature (it's provenance, not failure mode)
         assert sig.contributing_fields == (
             "category",
             "error_headline",
-            "line",
             "test_file",
             "test_title",
         )
+        # line is still accepted by the function but does not affect the hash
+        assert "line" not in sig.contributing_fields
 
 
 # ===================================================================
@@ -527,15 +529,18 @@ class TestNormalizeReportRealReport:
         assert "STATUS: NONEXISTENT_FAILING_STATE" in sig.canonical_text
         assert "STATUS: READY" in sig.canonical_text
         assert "locator('#app-status')" in sig.canonical_text
+        # line is excluded from signature (provenance only, kept in TestIdentity);
+        # project and suite are included by default when reported
         assert sig.contributing_fields == (
             "actual",
             "assertion",
             "category",
             "error_headline",
             "expected",
-            "line",
             "locator",
+            "project",
             "test_file",
+            "test_suite",
             "test_title",
         )
 

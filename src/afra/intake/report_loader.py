@@ -59,6 +59,8 @@ __all__ = ["load_report"]
 def load_report(
     path: str | pathlib.Path,
     config: LoaderConfig | None = None,
+    *,
+    run_id: str | None = None,
 ) -> ParsedReport:
     """Load and validate a Playwright JSON test report.
 
@@ -69,6 +71,10 @@ def load_report(
     config:
         Optional loader configuration.  When ``None``, default limits
         (10 MiB max file size) are applied.
+    run_id:
+        Optional execution run identifier to tag this report run.
+        When ``None``, run identity remains unavailable unless declared
+        in report metadata.
 
     Returns
     -------
@@ -87,11 +93,26 @@ def load_report(
 
     raw_text = _read_file_safely(file_path, cfg.max_size_bytes)
     data = _parse_json(raw_text, file_path)
+    return parse_report(data, file_path, run_id=run_id)
+
+
+def parse_report(data: object, file_path: pathlib.Path, *, run_id: str | None = None) -> ParsedReport:
+    """Validate and extract an already decoded report."""
     _validate_root(data, file_path)
 
     # _validate_root guarantees data is a dict with a "suites" key
     assert isinstance(data, dict)
-    return _extract_report(data, source_file=str(file_path))
+
+    # Resolve explicit or metadata-provided run identifier
+    resolved_run_id = run_id
+    if resolved_run_id is None:
+        metadata = data.get("metadata")
+        if isinstance(metadata, dict):
+            raw_meta_id = metadata.get("runId") or metadata.get("run_id")
+            if isinstance(raw_meta_id, str) and raw_meta_id.strip():
+                resolved_run_id = raw_meta_id.strip()
+
+    return _extract_report(data, source_file=str(file_path), run_id=resolved_run_id)
 
 
 # ---------------------------------------------------------------------------
@@ -189,7 +210,12 @@ def _validate_root(data: object, path: pathlib.Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _extract_report(data: dict[str, Any], *, source_file: str) -> ParsedReport:
+def _extract_report(
+    data: dict[str, Any],
+    *,
+    source_file: str,
+    run_id: str | None = None,
+) -> ParsedReport:
     """Build a :class:`ParsedReport` from validated JSON data."""
     suites = tuple(
         _extract_suite(s, path=f"$.suites[{i}]")
@@ -229,6 +255,7 @@ def _extract_report(data: dict[str, Any], *, source_file: str) -> ParsedReport:
         config_file=config_file,
         root_dir=root_dir,
         source_file=source_file,
+        run_id=run_id,
     )
 
 
