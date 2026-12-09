@@ -1,0 +1,90 @@
+# AFRA Daily Engineering Log
+
+## 2026-12-07 — Task 004 PostgreSQL Integration Verified
+
+- Verified live async SQLAlchemy identity for local `afra_dev` and applied both additive migrations from base to `0002_identity_membership`.
+- Schema matched model types, nullability, primary keys, four foreign keys and eight indexes. Unique guarantees use indexes for email and membership.
+- Eight PostgreSQL verification checks passed, including five existing API test functions, schema/head comparison, FK rejection, and rollback preservation. Test inserts rolled back and all application tables remained empty.
+- Full existing suite passed with 209 tests using SQLite API fixtures. Ruff, strict Mypy (21 files), and diff whitespace check passed. Initial sandbox pytest setup failed due to Windows temporary-directory permissions and passed on elevated rerun.
+- Independent reviewer confirmed upgrade safety and reported RLS, restricted-role, tenant-aware FK and role-enforcement gaps. No application or migration changes were needed.
+
+> Chronological ledger of engineering decisions, milestone transitions, and technical audits.
+
+## 2026-11-18 — Day 1 Authentication and Tenant Authorization
+
+- Added registration/login, Argon2 password hashing, validated JWT access tokens, explicit organization membership roles, and bearer authentication dependencies.
+- Protected all project/report/failure routes with verified membership scoping; `X-Organization-ID` now only selects an organization whose membership is checked.
+- Added migration `0002_identity_membership`; SQLite upgrade/downgrade passed. PostgreSQL and RLS remain unverified/not implemented.
+- API security tests currently pass (7); full-suite and final quality checks are pending this turn.
+
+## 2026-11-18 — Day 1 Backend MVP
+
+- Implemented async FastAPI, SQLAlchemy project/report/failure persistence, Alembic upgrade/downgrade, and SQLite local/PostgreSQL URL configuration.
+- Added project, report ingestion/retrieval, and failure retrieval endpoints. Uploads are capped at 10 MiB and normalized with the existing AFRA pipeline; persisted evidence uses credential redaction.
+- Added API integration coverage for organization scoping, ingestion/signature persistence, report ownership, and invalid input.
+- Verification: `pytest -q` — 206 passed; Ruff clean; strict Mypy clean (15 source files); Alembic SQLite upgrade/downgrade clean; `git diff --check` clean.
+- Remaining: verified user authentication and tenant membership, PostgreSQL RLS, and production deployment configuration. The current organization header is a scope selector only, not an authentication mechanism.
+
+---
+
+## 2026-11-18 — Milestone 0: Master Engineering Setup & Environment Audit
+
+### Engineer: Principal Software Architect
+**Activities & Deliverables:**
+1. **Repository & Working Tree Inspection:**
+   - Completed end-to-end audit of repository structure, dependencies (`pyproject.toml`), fixtures, and Git commit baseline (`dd32c8d`).
+   - Inspected uncommitted Task 003A.1–003A.8 additions: `TestIdentity`, `ExecutionAttemptIdentity`, two-level hashing, hierarchical suite propagation, parameter scoping, and fallback scanning.
+2. **Syntax Defect Repair:**
+   - Identified and repaired an indentation/duplicate-line conflict in `src/afra/evidence/normalize.py` around lines 426–455 left by a previous editing session.
+   - Restored deterministic baseline: verified that all **202 automated tests pass** in 0.57s.
+   - Ran `ruff check .` (100% clean) and `mypy src/afra` (100% clean across all 6 source files).
+3. **Permanent Project Rulebook:**
+   - Authored root-level `AGENTS.md` establishing the engineering constitution across architecture, backend, frontend, database, AI engineering, code quality, security, and context management.
+4. **Security Constitution & Threat Modeling:**
+   - Authored `docs/THREAT_MODEL.md` specifying asset classifications, trust boundaries, 4 threat actor profiles, and defensive controls for 15 primary threat vectors.
+5. **Codex Skills & Agent Configurations:**
+   - Implemented 5 specialized skills in `.agents/skills/`:
+     - `afra-backend`
+     - `afra-ai-engineering`
+     - `afra-security`
+     - `afra-testing`
+     - `afra-release`
+   - Configured root agent orchestration in `.codex/config.toml` (max 3 concurrent agents).
+   - Configured specialized read-only agents in `.codex/agents/`:
+     - `repo_auditor.toml`
+     - `security_reviewer.toml`
+6. **SaaS Architecture & Operational Documentation:**
+   - Authored `docs/ARCHITECTURE.md` establishing the modular monolith and decoupled control/execution plane architecture.
+   - Authored `docs/API_CONTRACTS.md` detailing all REST endpoints, JWT schemas, error payloads, and runner protocols.
+   - Authored `docs/EXECUTION_PLAN.md` laying out the 72-hour delivery roadmap with daily allocations, acceptance criteria, and P0/P1/P2 priorities.
+   - Authored `docs/PROJECT_STATE.md` recording current health, completed features, and active metrics.
+   - Authored `docs/DECISIONS.md` documenting decisions D-001 through D-005.
+   - Authored `scripts/verify.ps1` providing an automated non-destructive health check.
+
+**Verification Results:**
+- Pytest: 202 passed, 0 failed, 0 warnings.
+- Ruff: All checks passed.
+- Mypy: Success (0 type errors).
+- Git diff: 0 whitespace errors.
+
+**Status:** Milestone 0 complete. Awaiting user authorization to initiate Day 1 implementation.
+## 2026-12-08 — Task 005 security remediation
+
+- Added ASGI streaming request limit; recursively scrubbed uploaded Playwright data before normalization and storage; tightened owner/admin project creation, registration conflicts and rate limiting, and token regression tests.
+- Added PostgreSQL tenant integrity and RLS migration `0003`, membership-bootstrap migrations `0004` and `0005`, transaction-local scope, restricted runtime role, and a separate migration credential path. Applied all three forward migrations to `afra_dev` without deleting data.
+- Verified 226 tests with live PostgreSQL security tests, 221 tests in SQLite mode (five PostgreSQL-only skips), SQLite migration upgrade/downgrade/re-upgrade, Ruff, strict Mypy, and whitespace diff check. An independent read-only review found that the original membership insert policy allowed context-forged joins; `0004` and `0005` restrict this to newly created organizations without memberships.
+- Next action: review the remaining mutable-GUC trust boundary and complete deployment-specific security controls before public exposure. No RAG or AI work began.
+
+## 2026-12-08 — Task 006 adversarial review
+
+- Confirmed and fixed sensitive JSON key and embedded credential redaction gaps with regression cases.
+- Confirmed a cluster-wide role collision in `0003` using a disposable PostgreSQL database; changed the migration to reuse a verified restricted role and retain it on per-database rollback. Verified upgrade, two downgrade paths, re-upgrade, RLS, tenant FK rejection, runtime privileges, and synthetic row preservation in disposable databases. `afra_dev` was unchanged.
+- Full verification: 229 passed with PostgreSQL and disposable migration tests, 223 passed with six PostgreSQL-only skips in SQLite mode; Ruff, strict Mypy, and diff whitespace check passed. Public release remains blocked by the mutable tenant-context trust boundary and missing deployment controls.
+
+## 2026-12-08 — Task 007
+
+- Added migration 0006, private database signing key and verifier/issuer functions, separate auth pool, and transaction-bound tenant proof authorization. Local ignored `.env` gained a separate generated auth login credential; no credential was printed.
+- Migrated PostgreSQL security checks to disposable databases and preserved prior coverage while adding arbitrary-runtime-SQL attacks. Applied the additive migration to afra_dev; no destructive operations ran there.
+- Independent read-only review requested explicit ACL revocations, auth/data target validation, and removal of legacy tenant setters; all three were implemented and tested.
+
+- Completion on 2026-12-09: 225 full-suite tests passed with PostgreSQL; SQLite mode 223 passed/two skipped. Ruff, strict Mypy (27 files), pip check, PostgreSQL and SQLite migration cycles, and diff check passed. Genuine cross-backend proof replay and missing/mismatched auth configuration tests passed. No Task 007 disposable databases remain; afra_dev is at 0006 with no destructive data operations.

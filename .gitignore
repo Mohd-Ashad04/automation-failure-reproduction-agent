@@ -19,6 +19,14 @@ venv/
 secrets/
 
 # Local runtime data and sensitive artifacts
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+.pytest_task*/
+.afra_task*/
 data/
 artifacts/
 traces/
