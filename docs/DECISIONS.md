@@ -187,3 +187,28 @@ and provides no cryptographic database isolation claim. Migration 0006 uses the
 PostgreSQL pgcrypto extension. Downgrading restores the weaker legacy boundary;
 only disposable databases were downgraded. Cluster login roles and pgcrypto are
 retained on downgrade, while the private key/schema/functions are removed.
+
+## Task 008 - fixed windows in PostgreSQL
+
+Fixed windows give predictable retry timing, compact storage, and atomic
+admission with PostgreSQL `INSERT ... ON CONFLICT DO UPDATE`. Exact sliding
+windows require retaining per-request history. A token bucket smooths boundary
+bursts but adds refill logic and fractional capacity state. Fixed windows fit
+the current deployment and allow the storage protocol to remain small.
+
+Each request batch either increments all its buckets or rolls back the batch
+on a denial. A global gate precedes high-cardinality email and tenant buckets,
+which bounds new logical rows per window even as client identifiers rotate.
+Batches prune expired entries by index, with up to 32 rows removed by default
+and a 10-second grace period for in-flight requests. PostgreSQL skips locked
+cleanup rows. Idle periods retain expired rows until traffic resumes. Table
+bloat and index maintenance still depend on PostgreSQL vacuum. Each operation
+has a shared global row, which can become a write bottleneck at higher volume.
+
+Defaults per 60 seconds are registration 200 global, 8 per source and 4 per
+normalized email. Login defaults to 1200, 40 and 12 respectively. Uploads
+default to 600 global, 40 per source, 30 per organization, and 10 per user
+within an organization. The environment template documents overrides and
+the explicit enable switch. Retry timing comes from the database window.
+Storage-outage retries default to five seconds and can be overridden with
+`AFRA_RATE_LIMIT_UNAVAILABLE_RETRY_SECONDS`; this does not change the request timeout.

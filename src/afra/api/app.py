@@ -11,23 +11,33 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from afra.api.abuse import build_limiter
 from afra.api.limits import RequestLimit
 from afra.api.routes import auth, projects
 from afra.db.models import Base
+from afra.db.rate_limits import RateLimitStore, sqlite_metadata
 from afra.db.session import engine as default_engine
 
 
-def create_app(db_engine: AsyncEngine = default_engine, *, create_schema: bool = False) -> FastAPI:
+def create_app(db_engine: AsyncEngine = default_engine, *, create_schema: bool = False, rate_store: RateLimitStore | None = None) -> FastAPI:
     """Create an app; production schema changes are managed by Alembic."""
+    limiter, limiter_engine = build_limiter(db_engine, rate_store)
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         if create_schema:
             async with db_engine.begin() as connection:
                 await connection.run_sync(Base.metadata.create_all)
-        yield
+                if db_engine.dialect.name == "sqlite":
+                    await connection.run_sync(sqlite_metadata.create_all)
+        try:
+            yield
+        finally:
+            if limiter_engine is not None:
+                await limiter_engine.dispose()
 
     app = FastAPI(title="AFRA API", version="0.1.0", lifespan=lifespan)
-    app.state.registration_limit = auth.RegistrationLimit()
+    app.state.rate_limiter = limiter
     app.add_middleware(RequestLimit, maximum=int(os.getenv("AFRA_MAX_REQUEST_BYTES", str(11 * 1024 * 1024))))
     app.include_router(projects.router, prefix="/api/v1")
     app.include_router(auth.router, prefix="/api/v1")

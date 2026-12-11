@@ -182,3 +182,36 @@ only disposable databases were downgraded. Cluster login roles and pgcrypto are
 retained on downgrade, while the private key/schema/functions are removed.
 
 Task 007 residual review note (2026-12-09): PostgreSQL text equality used for MAC comparison is not documented as constant-time. No timing attack was demonstrated in this review; a dedicated side-channel analysis or blinded MAC comparison remains additional hardening. This implementation does not claim resistance to all timing side channels. The runtime-credential attacks exercised in the PostgreSQL suite were denied.
+
+## Task 008 - abuse protection boundary
+
+The dedicated `afra_limiter` role can select, insert, update, and delete
+counter rows in its private schema. It has no AFRA identity, tenant evidence,
+Task 007 signing-key, or issuer grants. Neither `afra_runtime` nor
+`afra_auth` has counter access. Compromise of the limiter credential would
+allow counter inspection or tampering. Bucket tags contain keyed digests, and the
+key is held by the API. Treat these tags as pseudonymous data.
+
+Sources come from the ASGI peer, with IPv4-mapped addresses normalized and
+IPv6 grouped by /64. Configure the server to trust forwarded addresses only
+from known proxies. Keep the backend inaccessible directly where a proxy is
+required, and have the proxy sanitize forwarding headers. Shared IPs and IPv6
+prefixes can throttle multiple users together. Global source admission is
+deliberately shared, while user and organization upload quotas use verified
+membership. Ingestion stops on an exhausted tenant quota, although multipart
+parsing may already have happened. The request body cap remains in force.
+
+Registration returns the same response for new and duplicate addresses,
+and login uses a dummy Argon2 check where no user exists. This reduces direct
+response and timing disclosure. Email ownership verification remains pending.
+Immediate activation still allows an active registration-and-login probe or
+address squatting. Continued abuse can exhaust the same account or global
+window repeatedly. Windows expire automatically and create no permanent
+account lockout. Login still incurs Argon2 work and needs load testing.
+
+All three protected operations fail closed with 503 if storage is unavailable.
+The database is a shared availability dependency. Keep policies, window, and
+HMAC key consistent across instances. Changing the window or rotating the key
+can reset some quotas during rollout. Fixed windows can admit two bursts around
+a boundary. A proxy should also enforce network and concurrency controls for
+public traffic.

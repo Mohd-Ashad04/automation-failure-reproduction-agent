@@ -1,5 +1,15 @@
 # AFRA Project State & Health Ledger
 
+## Task 008 — completed 2026-12-11
+
+- Added shared fixed-window registration, login, and upload admission through the `RateLimitStore` protocol and PostgreSQL atomic UPSERTs. Counter time comes from the database; identifiers are HMAC digests. SQLite retains compatible local counters. Defaults and overrides are documented in `.env.example` and DECISIONS.md.
+- Added `0007_rate_limits` and the separate restricted `afra_limiter` login. Applied the additive upgrade from `0006_signed_tenant_proof` to `afra_dev`; application-table row counts were unchanged. Live schema/index and role checks passed. No Task 006/007/008 disposable databases remain.
+- Source/global checks run before body parsing; verified organization/user quotas run before ingestion. Exhaustion returns 429 with `Retry-After`. Unavailable storage fails closed with 503 and configurable retry delay. Registration now returns the same 202 response for new and duplicate addresses; login retains JWT/password verification and uses a dummy password check for missing users.
+- Final full suite with PostgreSQL enabled: **239 passed**; SQLite run: **236 passed, 3 PostgreSQL-only scenarios skipped**. Both runs reported one Windows pytest cache-permission warning; test execution succeeded. Real PostgreSQL checks include 28 concurrent requests across two independent pools (exactly 7 admitted), shared quotas across two API instances, database-time expiry, cleanup, unavailable-storage rejection, role denials, and Task 007 isolation regressions.
+- Fresh PostgreSQL migration upgrade, 0006-to-head upgrade, downgrade/re-upgrade and seeded-row preservation passed only in disposable databases. Disposable SQLite head/base/head migrations passed. Ruff, strict Mypy (30 source files), pip check and diff whitespace checks passed.
+- Independent read-only review confirmed atomicity and role separation. Its cleanup race finding was corrected with a ten-second expiry grace period beyond the five-second request budget. Residual limits: fixed-window boundary bursts, global hot-row contention and shared quota denial of service, required proxy trust configuration, deployment-wide key/policy consistency, physical storage vacuum, and active registration/login enumeration or email squatting without ownership verification. Public deployment readiness remains unverified.
+- Next task: verify email ownership and define the public ingress/deployment controls before public exposure; RAG and AI work remain pending.
+
 ## Task 007 — completed 2026-12-09
 
 - Implemented separate trusted authentication pool and HMAC-signed transaction proofs in additive revision `0006_signed_tenant_proof`. Applied to `afra_dev` without deleting user data. Runtime identity-table access is revoked; arbitrary runtime SQL cannot issue proofs or read the database signing key.

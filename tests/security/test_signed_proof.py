@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from afra.api.app import create_app
 from afra.api.auth.security import AuthConfig, decode_access_token
 from afra.config import PROJECT_ROOT
+from afra.db.rate_limits import DatabaseRateLimitStore
 from afra.db.session import DATABASE_URL, authorize_transaction, get_session
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.skipif(os.getenv("AFRA_TEST_SIGNED_PROOF", os.getenv("AFRA_TEST_POSTGRES")) != "1", reason="disposable PostgreSQL opt-in")]
@@ -56,7 +57,11 @@ async def test_runtime_credential_compromise(monkeypatch):
         monkeypatch.setenv("AFRA_JWT_SECRET", "synthetic-test-signing-key-" * 3)
         monkeypatch.setenv("AFRA_JWT_ISSUER", "test")
         monkeypatch.setenv("AFRA_JWT_AUDIENCE", "test")
-        app = create_app(data)
+        limiter_url = make_url(os.environ["AFRA_RATE_LIMIT_DATABASE_URL"])
+        limiter = create_async_engine(limiter_url.set(database=name))
+        engines.append(limiter)
+        monkeypatch.setenv("AFRA_RATE_LIMIT_SECRET", "test-limiter-key" * 3)
+        app = create_app(data, rate_store=DatabaseRateLimitStore(limiter, 32))
         app.state.auth_engine = auth
         factory = async_sessionmaker(data, expire_on_commit=False)
         authority = async_sessionmaker(auth, expire_on_commit=False)
@@ -72,7 +77,7 @@ async def test_runtime_credential_compromise(monkeypatch):
             for label in ("a", "b"):
                 credentials = {"email": label + "@example.com", "password": "synthetic-password-long"}
                 registered = await client.post("/api/v1/auth/register", json={**credentials, "organization_name": label})
-                assert registered.status_code == 201
+                assert registered.status_code == 202
                 login = await client.post("/api/v1/auth/login", json=credentials)
                 assert login.status_code == 200
                 token = login.json()

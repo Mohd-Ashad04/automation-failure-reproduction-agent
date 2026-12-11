@@ -205,3 +205,27 @@ and provides no cryptographic database isolation claim. Migration 0006 uses the
 PostgreSQL pgcrypto extension. Downgrading restores the weaker legacy boundary;
 only disposable databases were downgraded. Cluster login roles and pgcrypto are
 retained on downgrade, while the private key/schema/functions are removed.
+
+## Task 008 - shared abuse limits
+
+API routes use a small `RateLimitStore.consume` protocol which accepts an
+ordered batch of buckets and returns admission, remaining capacity, and retry
+timing. A future Redis provider can implement the same batch semantics with a
+server-side atomic operation and Redis time. No route changes are required.
+
+PostgreSQL stores HMAC-SHA256 bucket identifiers, expiration time in epoch
+seconds, and hit counts. Global and source admission happens before body
+parsing. Auth routes then apply the normalized email quota, and uploads apply
+the organization and user quotas after membership and project checks. Counter
+transactions commit separately from application writes. SQLite supports local
+use with database counters and serializes writers. Use PostgreSQL for
+concurrent deployment.
+
+Set `AFRA_RATE_LIMIT_DATABASE_URL` to a PostgreSQL asyncpg URL with the
+dedicated `afra_limiter` login on the same target as the runtime pool, and
+set `AFRA_RATE_LIMIT_SECRET` to a separate high-entropy value of at least
+32 characters shared by every instance. A database operator must provision
+the role password separately from Alembic. Migration `0007_rate_limits` must
+be applied before serving traffic. The limiter pool accepts the asyncpg URL
+`ssl` option. On SQLite, a separate key is preferred and the default fallback
+derives a domain-separated key from the configured JWT secret.

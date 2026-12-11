@@ -1,5 +1,14 @@
 # AFRA Daily Engineering Log
 
+## 2026-12-11 — Task 008 shared abuse protection verified
+
+- Replaced process-local registration counters with PostgreSQL fixed windows behind a storage protocol; added login and upload policies, global/source gates before body parsing, verified tenant quotas, private HMAC identifiers, indexed bounded cleanup, and fail-closed storage behavior. The separate limiter login has no identity, evidence, or signing-authority grants. SQLite stays supported.
+- Registration uses a uniform 202 response for valid new/duplicate addresses and login performs a dummy hash check for missing users. Email ownership verification is still required to close active registration/login probing and address-squatting risks.
+- Independent read-only review found a cleanup/in-flight-request race; implemented a ten-second cleanup grace period. Documented remaining window bursts, account/global denial-of-service pressure, proxy trust, key/policy rollout consistency, hot-row contention, vacuum needs and limiter-credential counter-tampering risk.
+- PostgreSQL-enabled suite: 239 passed. SQLite suite: 236 passed, 3 PostgreSQL-only skips. Each run had one pytest cache-permission warning on Windows. Actual PostgreSQL concurrency admitted exactly 7 of 28 requests across separate pools; separate API instances shared quota. Permission, unavailable-storage, signed-proof and disposable migration tests passed. SQLite migration head/base/head passed. Ruff, strict Mypy (30 files), pip check and diff checks passed.
+- Applied additive migration 0007 to `afra_dev` after checking the target and 0006 starting revision. A preflight address comparison initially stopped before migration because PostgreSQL rendered loopback as `127.0.0.1/32`; normalized comparison confirmed the intended target. Post-upgrade introspection under the restricted role correctly received schema permission denial; owner-side ACL checks and direct denied SELECTs confirmed the intended boundary. Application row counts were unchanged. No live downgrade, reset, truncation or deletion was performed; no task disposable databases remain.
+- Updated architecture, threat model, contracts, decisions, environment template and execution plan. Local limiter credentials remain in ignored configuration. Public demo/production readiness is not claimed.
+
 ## 2026-12-07 — Task 004 PostgreSQL Integration Verified
 
 - Verified live async SQLAlchemy identity for local `afra_dev` and applied both additive migrations from base to `0002_identity_membership`.

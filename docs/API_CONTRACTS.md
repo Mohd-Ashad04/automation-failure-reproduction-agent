@@ -37,7 +37,7 @@ handlers can have a different shape.
 
 | Method and path | Request | Success |
 |---|---|---|
-| `POST /api/v1/auth/register` | JSON with `email`, `password` (12 to 128 characters), and `organization_name` (1 to 200 characters, nonblank) | 201 with access token and the new organization's ID. The new user is its owner. Duplicate email returns 409 and registration throttling can return 429. |
+| `POST /api/v1/auth/register` | JSON with `email`, `password` (12 to 128 characters), and `organization_name` (1 to 200 characters, nonblank) | 202 with the same message for valid new and duplicate registrations. A newly created user owns its new organization and obtains its token through login. |
 | `POST /api/v1/auth/login` | JSON with `email` and `password` (1 to 128 characters) | 200 with access token and an organization ID from the user's memberships. Invalid credentials return 401, and users without memberships receive 403. |
 | `GET /api/v1/projects` | Tenant headers | 200 with an array of projects in the selected organization. |
 | `POST /api/v1/projects` | Tenant headers and JSON with `name` (1 to 200 characters, nonblank) and optional HTTP(S) `repository_url` | 201 with the project. Requires owner or admin membership. |
@@ -46,7 +46,8 @@ handlers can have a different shape.
 | `GET /api/v1/reports/{report_id}` | Tenant headers | 200 with the report and its failures, or 404 if the report is unavailable in the selected organization. |
 | `GET /api/v1/reports/{report_id}/failures` | Tenant headers | 200 with an array of failures. Returns an empty array if no failures are visible for the report ID. |
 
-Registration and login return the same fields.
+Registration returns `{"detail":"Registration request accepted. Sign in using your credentials."}`.
+Login returns the access token and organization selection.
 
 ```json
 {
@@ -69,6 +70,19 @@ with recognized credentials redacted.
 
 The report file limit is 10 MiB. The full HTTP request also has a configurable
 limit (`AFRA_MAX_REQUEST_BYTES`, default 11 MiB).
+
+## Shared abuse limits
+
+Registration and login are limited by global traffic, source, and normalized
+email. Uploads are limited globally and by source before multipart parsing, and
+by the verified organization and user within that organization before
+ingestion. The policies and window are configurable.
+
+An exhausted bucket returns HTTP 429 with `RATE_LIMIT_EXCEEDED`, integer
+`Retry-After` seconds, and `X-RateLimit-Remaining: 0`. An unavailable
+limiter returns HTTP 503 with `RATE_LIMIT_UNAVAILABLE` and
+`Retry-After: 5` by default (configurable outage retry delay). For a permitted request, the existing multipart and file
+limits continue to apply.
 
 ## Planned API proposals
 

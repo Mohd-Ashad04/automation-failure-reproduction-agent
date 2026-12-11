@@ -9,11 +9,12 @@ from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from afra.api.abuse import AbuseRoute, check_upload
 from afra.api.auth.dependencies import current_membership, require_roles
 from afra.db.models import Failure, OrganizationMembership, OrganizationRole, Project, Report
 from afra.db.session import get_session
@@ -23,7 +24,7 @@ from afra.evidence.redaction import redact as _redact
 from afra.intake.report_loader import parse_report
 from afra.models import ReportLoadError
 
-router = APIRouter(tags=["projects"])
+router = APIRouter(tags=["projects"], route_class=AbuseRoute)
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 class ProjectCreate(BaseModel):
@@ -53,6 +54,7 @@ async def create_project(payload: ProjectCreate, session: SessionDep, membership
 
 @router.post("/projects/{project_id}/reports", status_code=201)
 async def ingest_report(
+    request: Request,
     project_id: UUID,
     session: SessionDep,
     membership: MembershipDep,
@@ -63,6 +65,7 @@ async def ingest_report(
     project = await session.scalar(select(Project).where(Project.id == str(project_id), Project.organization_id == organization_id))
     if project is None:
         raise HTTPException(404, detail={"detail": "Project not found", "code": "PROJECT_NOT_FOUND", "status": 404})
+    await check_upload(request, organization_id, membership.user_id)
     raw = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(raw) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, detail={"detail": "Report exceeds 10 MiB limit", "code": "UPLOAD_TOO_LARGE", "status": 413})
