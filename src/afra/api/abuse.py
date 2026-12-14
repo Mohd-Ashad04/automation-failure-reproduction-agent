@@ -21,11 +21,15 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from afra.db.rate_limits import Bucket, DatabaseRateLimitStore, RateLimitStore
 
-Operation = Literal["register", "login", "ingest_report"]
+Operation = Literal["register", "login", "ingest_report", "investigate"]
 _OPERATIONS: dict[str, Operation] = {
     "register": "register",
     "login": "login",
     "ingest_report": "ingest_report",
+    "investigate": "investigate",
+    "create_investigation": "investigate",
+    "retry_investigation": "investigate",
+    "execute_investigation": "investigate",
 }
 
 
@@ -57,6 +61,7 @@ class RateLimitSettings:
             ("register", "REGISTER", "200,8,4"),
             ("login", "LOGIN", "1200,40,12"),
             ("ingest_report", "UPLOAD", "600,40,30,10"),
+            ("investigate", "INVESTIGATE", "120,30,20,10"),
         ):
             key = f"AFRA_RATE_LIMIT_{suffix}"
             parts = os.getenv(key, defaults).split(",")
@@ -219,3 +224,10 @@ async def check_upload(request: Request, organization: str, user: str) -> None:
         "ingest_report",
         (("org", org_limit, (organization,)), ("user", user_limit, (organization, user))),
     )
+
+
+async def check_investigation(request: Request, organization: str, user: str) -> None:
+    limiter: RateLimiter = request.app.state.rate_limiter
+    _, _, org_limit, user_limit = limiter.settings.policies["investigate"]
+    await limiter.check("investigate", (("org", org_limit, (organization,)),
+                                      ("user", user_limit, (organization, user))))

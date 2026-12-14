@@ -1,5 +1,31 @@
 # AFRA Daily Engineering Log
 
+## 2026-12-14 — Task 010 sequential investigation MVP
+
+- Reused normalization, redaction, signed tenant proofs and shared quota storage.
+  Added typed stage contracts, deterministic mock and optional loopback Ollama,
+  bounded history, cited hypotheses, reviewed evidence recipes, explicit approval,
+  truthful evaluation and JSON reports. Added protected create/detail/status/report/
+  experiment/retry/cancel APIs and tenant-owned aggregate persistence.
+- Independent reviewer confirmed a P1 quadratic text-comparison availability risk;
+  corrected with capped linear trigrams and adversarial coverage. Corrected P2
+  misleading comparison availability, synthetic evaluation labels and stage timing.
+  Read-only recheck found no remaining critical/high issue.
+- `0008_investigations` adds source ownership and forced signed-proof RLS. Upgrade
+  applied to development/private databases with unchanged legacy row counts;
+  downgrade/re-upgrade occurred exclusively in disposable test databases.
+- Final PostgreSQL-enabled regression: 292 passed; SQLite: 288 passed, 4 PG-only
+  skips. Ruff, strict Mypy (40 files), both pip checks and diff checks passed.
+  New PG coverage includes cross-instance idempotency, full API approval flow,
+  forged/replayed/missing proofs, pool reuse, source FK and role boundaries.
+- Synthetic evaluation: all 12 core workflows complete, 0 invalid mock responses,
+  11/11 citations valid, 3/3 history fixtures retrieved with no unexpected matches,
+  12/12 symptom agreement versus 10/12 diagnostic targets. All verdicts INCONCLUSIVE;
+  the test does not measure production root-cause accuracy or live model quality.
+- Private HTTPS workflow/security smoke and backup/restore passed with the new
+  aggregate/RLS coverage. No new dependency, browser execution, public exposure,
+  autonomous agent framework or paid model dependency was introduced.
+
 ## 2026-12-14 — Task 009 private deployment verification completed
 
 - Selected a zero-hosting-cost, loopback-only Windows deployment because Docker and reverse proxies are unavailable. Installed a pinned runtime wheel/venv, independent PostgreSQL cluster, independent role/JWT/limiter secrets and 30-day private TLS certificate in ignored, owner-restricted storage. Normal-user launch is enforced by the PowerShell wrapper. No development database reset or destructive migration was performed.

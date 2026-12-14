@@ -14,11 +14,12 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from afra.ai.providers import configured_provider
 from afra.api.abuse import build_limiter
 from afra.api.limits import RequestLimit
 from afra.api.operations import RequestLog, readiness
 from afra.api.operations import router as operations_router
-from afra.api.routes import auth, projects
+from afra.api.routes import auth, investigations, projects
 from afra.db.models import Base
 from afra.db.rate_limits import RateLimitStore, sqlite_metadata
 from afra.db.session import auth_engine as default_auth_engine
@@ -59,11 +60,13 @@ def create_app(db_engine: AsyncEngine = default_engine, *, create_schema: bool =
                   redoc_url=None if deployment.private else "/redoc",
                   openapi_url=None if deployment.private else "/openapi.json")
     app.state.rate_limiter = limiter
+    app.state.investigation_provider = configured_provider()
     app.state.data_engine = db_engine
     app.state.auth_engine = default_auth_engine
     app.add_middleware(RequestLimit, maximum=int(os.getenv("AFRA_MAX_REQUEST_BYTES", str(11 * 1024 * 1024))))
     app.include_router(projects.router, prefix="/api/v1")
     app.include_router(auth.router, prefix="/api/v1")
+    app.include_router(investigations.router, prefix="/api/v1")
     app.include_router(operations_router, prefix="/api/v1")
     if deployment.private:
         app.add_middleware(CORSMiddleware, allow_origins=list(deployment.origins),

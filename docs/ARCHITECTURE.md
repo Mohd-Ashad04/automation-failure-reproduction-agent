@@ -1,5 +1,16 @@
 # AFRA System Architecture
 
+## Implemented Task 010 slice (2026-12-14)
+
+The sequential investigation engine is implemented in `afra.ai` with a bounded
+mock/Ollama provider interface, deterministic tenant/project history retrieval,
+validated cited hypotheses, reviewed plans, explicit approval, evidence-only
+execution, reproduction evaluation and JSON reports. See
+[AI_INVESTIGATION_ENGINE.md](AI_INVESTIGATION_ENGINE.md) for actual modules and
+limits. `0008_investigations` adds signed-proof RLS persistence. Broader agent,
+vector, cloud-provider and runner diagrams below remain target architecture;
+they do not describe implemented autonomous agents or browser execution.
+
 > **Document Status:** Authoritative Architecture Specification
 > **Last Updated:** 2026-11-18
 > **Architecture Pattern:** Modular Monolith with Decoupled Control & Execution Planes

@@ -5,7 +5,7 @@ The current backend exposes the JSON and multipart REST routes below. The
 
 ## Authentication and tenant selection
 
-Project, report, and failure requests require both headers.
+Project, report, failure and investigation requests require both headers.
 
     Authorization: Bearer <access_token>
     X-Organization-ID: <organization_uuid>
@@ -86,80 +86,41 @@ limiter returns HTTP 503 with `RATE_LIMIT_UNAVAILABLE` and
 `Retry-After: 5` by default (configurable outage retry delay). For a permitted request, the existing multipart and file
 limits continue to apply.
 
-## Planned API proposals
+## Implemented investigation endpoints (Task 010)
 
-The following sketches are pending and may change. Token refresh and WebSocket
-streaming are also pending.
+All routes require JWT authentication and verified organization membership.
+Members can create/read investigations; owner/admin roles approve, retry or cancel.
+All responses use the existing structured error contract; provider failures are
+persisted as stage error codes in a run with status `failed`.
 
-## Planned Investigation and AI Diagnostic Endpoints
+| Method | Path under `/api/v1` | Behavior |
+|---|---|---|
+| POST | `/reports/{report_id}/investigations` | 201; body `{ "request_id": "<UUID>", "failure_id": "<UUID>" }`; synchronous analysis, idempotent per organization/request UUID |
+| GET | `/investigations/{id}` | 200; ID, source references, status, attempts, version and validated stage document |
+| GET | `/investigations/{id}/status` | 200; status, attempts and persisted stage summaries |
+| GET | `/investigations/{id}/report` | 200; status, provisional flag and structured report (null if analysis failed before reporting) |
+| GET | `/investigations/{id}/experiments` | 200; plans and recorded results |
+| POST | `/investigations/{id}/execute` | 200; body `{ "approved": true, "experiment_ids": ["<persisted ID>"] }`; owner/admin, maximum four IDs; retries reuse results |
+| POST | `/investigations/{id}/retry` | 200; owner/admin, failed runs only, three total analysis attempts maximum |
+| POST | `/investigations/{id}/cancel` | 200; owner/admin, between requests; completed runs return 409 |
 
-### `POST /api/v1/investigations`
-Initiates an autonomous investigation for a specific failed test.
-- **Request:**
-  ```json
-  {
-    "report_id": "d1e2f3a4-b5c6-7d8e-9f0a-1b2c3d4e5f6a",
-    "test_key": "[chromium]::tests/checkout.spec.ts::Checkout > Coupons::should complete checkout with coupon",
-    "token_budget": 8000
-  }
-  ```
-- **Response (202 Accepted):**
-  ```json
-  {
-    "investigation_id": "e1f2a3b4-c5d6-7e8f-9a0b-1c2d3e4f5a6b",
-    "status": "analyzing",
-    "created_at": "2026-11-18T10:06:00Z"
-  }
-  ```
+States are `awaiting_approval`, `completed`, `failed`, `cancelled`. A plan never
+executes automatically. Final completion means every planned recipe has a recorded
+result, which can explicitly be unavailable; it does not mean reproduction.
+The implemented evidence-only recipes produce `INCONCLUSIVE` verdicts.
 
-### `GET /api/v1/investigations/{id}`
-Returns complete investigation state, evidence citations, ranked hypotheses, and reproduction plan.
-- **Response (200 OK):**
-  ```json
-  {
-    "id": "e1f2a3b4-c5d6-7e8f-9a0b-1c2d3e4f5a6b",
-    "status": "hypothesis_ready",
-    "original_failure": {
-      "test_key": "[chromium]::tests/checkout.spec.ts::Checkout > Coupons::should complete checkout with coupon",
-      "signature_hash": "e3b0c442...",
-      "category": "assertion_mismatch",
-      "headline": "Expected: \"$45.00\" Received: \"$50.00\""
-    },
-    "hypotheses": [
-      {
-        "id": "hyp_01",
-        "rank": 1,
-        "category": "timing_synchronization",
-        "description": "Coupon discount API call had not resolved before total price assertion evaluated.",
-        "supporting_evidence": [
-          "Network log shows /api/apply-coupon completed at +1420ms",
-          "Assertion expect(locator).toHaveText evaluated at +1200ms"
-        ],
-        "confidence": 0.88,
-        "proposed_experiment": {
-          "experiment_type": "bounded_retry_with_network_idle",
-          "target_test": "tests/checkout.spec.ts:42",
-          "timeout_ms": 15000,
-          "parameters": { "waitForLoadState": "networkidle" }
-        }
-      }
-    ],
-    "verdict": null
-  }
-  ```
+Ordinary duplicate creation returns the same run. Reusing a request UUID for a
+different authorized source returns 409. Unknown/duplicate experiment IDs return
+422; unauthorized roles 403; inaccessible resources 404. Source evidence above
+131,072 JSON characters returns 413. Provider/schema errors persist safely; an
+interrupted database transaction rolls back and can be retried with the same key.
+Create/retry/execute share database-backed `AFRA_RATE_LIMIT_INVESTIGATE` quotas
+(default global/source/org/user: 120/30/20/10 per configured window).
 
-### `POST /api/v1/investigations/{id}/approve`
-Approves the proposed experiment plan for execution by the local runner.
-- **Request:**
-  ```json
-  { "hypothesis_id": "hyp_01" }
-  ```
-- **Response (200 OK):**
-  ```json
-  { "status": "experiment_approved", "experiment_id": "exp_9981" }
-  ```
-
----
+See [engine design](AI_INVESTIGATION_ENGINE.md) for stage contracts, recipes,
+provider configuration, bounds and evaluation limitations. The previous autonomous
+investigation/approve API sketches are superseded by these implemented routes.
+Token refresh, WebSocket streaming and the runner protocol below remain planned.
 
 ## Planned Runner Execution Protocol
 
@@ -218,8 +179,9 @@ Submits captured execution evidence from the reproduction attempt.
 ## Operational endpoints and private exposure
 
 Health routes are implemented as listed above. PostgreSQL readiness checks the
-three pools and required authentication/limiter permissions without consuming
-quotas. It does not claim pgvector or AI readiness. Requests receive generated
+three pools, required authentication/limiter permissions, and investigation table
+permissions/forced RLS without consuming quotas. It does not probe a live model
+or claim pgvector readiness. Requests receive generated
 `X-Request-ID` values. Private mode hides `/docs`, `/redoc` and `/openapi.json`,
 requires explicitly allowed hosts and restricts CORS to configured HTTPS origins,
 GET/POST and the actual authentication/content/organization headers.

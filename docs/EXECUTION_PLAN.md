@@ -10,8 +10,8 @@
 |---|---|
 | Day 1 backend foundation | Verified through Task 008, including SQLite and PostgreSQL, authentication, tenant isolation, shared abuse limits, and Playwright report ingestion. See [project state](PROJECT_STATE.md) for evidence and limitations. |
 | Day 1 frontend and remaining deployment controls | Frontend pending. Task 009 adds private HTTPS, health/readiness, host/CORS controls, protected configuration, logs and backup/restore. Public hosting and unattended operations remain pending. |
-| Day 2 AI and retrieval | Planned. |
-| Day 3 runner, reporting, packaging, and deployment | Planned. Public deployment remains gated on security and release verification. |
+| Day 2 AI and retrieval | Task 010 implements sequential mock-driven investigation, optional Ollama adapter, deterministic history retrieval, approved evidence analysis and JSON reporting. Live Ollama, semantic retrieval and broader evaluation remain pending. |
+| Day 3 runner, reporting, packaging, and deployment | Structured investigation reporting is implemented. Browser reproduction runner and public deployment remain pending and gated on security verification. |
 
 ---
 

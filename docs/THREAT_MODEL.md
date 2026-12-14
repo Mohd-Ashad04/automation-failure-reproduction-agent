@@ -1,5 +1,23 @@
 # AFRA Threat Model & Security Constitution
 
+## Task 010 investigation boundary (2026-12-14)
+
+Evidence and history remain hostile data. Recursive redaction runs before provider
+input and persistence; no report text enters the fixed system instructions.
+Provider output cannot choose tenants, SQL, privileges or executable code. Strict
+schemas and valid evidence-ID checks reject malformed references, but do not prove
+semantic truth; hypotheses remain provisional and confidence uncalibrated.
+
+Investigations use composite source ownership, forced signed-proof RLS and verified
+membership. Owner/admin approval is separate from analysis. Reviewed recipes access
+only bounded stored evidence; missing DOM/retry/browser inputs mean unavailable,
+not successful execution. No filesystem, network or browser runner is exposed.
+LLM endpoints are explicit numeric loopback only, no redirects or inherited proxy.
+Context/output/deadline/quota limits bound work; history similarity uses linear
+trigrams to prevent quadratic CPU abuse. Public distributed model admission, full
+prompt-injection resistance, calibrated diagnosis and live Ollama behavior are not
+claimed. Existing API/auth-authority/superuser trust assumptions remain unchanged.
+
 > **Document Status:** Authoritative Security Architecture
 > **Last Updated:** 2026-11-18
 > **Classification:** Engineering Specification

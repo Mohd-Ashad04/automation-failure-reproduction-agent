@@ -287,6 +287,7 @@ def restore_check(args):
             "SELECT count(*) FROM projects",
             "SELECT count(*) FROM reports",
             "SELECT count(*) FROM failures",
+            "SELECT count(*) FROM investigations",
             "SELECT encode(secret,'hex') FROM afra_security.signing_key",
         ):
             # Compare signing material in memory, never output it.
@@ -297,10 +298,10 @@ def restore_check(args):
             asyncio.run(
                 execute_admin(
                     restored,
-                    "SELECT count(*) FROM pg_class WHERE relrowsecurity AND relforcerowsecurity",
+                    "SELECT count(*) FROM pg_class WHERE relrowsecurity AND relforcerowsecurity AND relname IN ('organizations','organization_memberships','projects','reports','failures','investigations')",
                 )
             )
-            == 5
+            == 6
         )
         print(
             "Restore verified: application counts, revision, signing material and forced RLS preserved."

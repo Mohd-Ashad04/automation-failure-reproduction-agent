@@ -123,6 +123,13 @@ async def readiness(request: Request) -> bool:
                     return False
                 await probe(authority, "afra_auth")
                 await probe(store.engine, "afra_limiter")
+                async with data.connect() as c:
+                    await c.execute(text("SELECT id FROM investigations LIMIT 0"))
+                    for privilege in ("SELECT", "INSERT", "UPDATE"):
+                        if not await c.scalar(text("SELECT has_table_privilege(current_user,'public.investigations',:privilege)"), {"privilege": privilege}):
+                            return False
+                    if not await c.scalar(text("SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='public.investigations'::regclass")):
+                        return False
                 # Harmless reads detect missing migrations and table permissions.
                 async with authority.connect() as c:
                     await c.execute(text("SELECT id FROM users LIMIT 0"))

@@ -68,6 +68,21 @@ async def main():
         ).status_code == 404
         forged = {**second[0], "X-Organization-ID": first[0]["X-Organization-ID"]}
         assert (await client.get("/api/v1/projects", headers=forged)).status_code == 403
+        investigation = await client.post(
+            f"/api/v1/reports/{report_id}/investigations", headers=first[0],
+            json={"request_id": str(uuid4()), "failure_id": uploaded.json()["failures"][0]["id"]},
+        )
+        assert investigation.status_code == 201
+        run = investigation.json()
+        assert run["status"] == "awaiting_approval" and run["document"]["results"] == []
+        base = "/api/v1/investigations/" + run["id"]
+        assert (await client.get(base, headers=second[0])).status_code == 404
+        executed = await client.post(base + "/execute", headers=first[0], json={
+            "approved": True, "experiment_ids": [p["id"] for p in run["document"]["plans"]],
+        })
+        assert executed.status_code == 200 and executed.json()["status"] == "completed"
+        assert executed.json()["document"]["evaluation"]["verdict"] == "INCONCLUSIVE"
+        assert (await client.get(base + "/report", headers=first[0])).json()["provisional"] is False
         # Login identity quota spans separate connections and does not depend on account existence.
         bad = {"email": uuid4().hex + "@example.com", "password": "synthetic-invalid"}
         for _ in range(12):
@@ -75,7 +90,7 @@ async def main():
         denied = await client.post("/api/v1/auth/login", json=bad)
         assert denied.status_code == 429 and int(denied.headers["Retry-After"]) > 0
         print(
-            "HTTPS API verified: health/readiness, authentication, signed tenant access, isolation, ingestion and throttling."
+            "HTTPS API verified: health/readiness, authentication, signed tenant access, isolation, ingestion, approved investigation workflow and throttling."
         )
     values = dotenv_values(STATE / "runtime.env")
     for key, role in (

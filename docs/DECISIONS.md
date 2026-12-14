@@ -232,3 +232,37 @@ a CA to the machine trust store. This zero-hosting-cost target is for controlled
 testing only; unattended service supervision, off-host recovery and public
 demo independence require a later deployment decision. Live verification and
 remaining limits are recorded in PROJECT_STATE.md (2026-12-14).
+
+## Task 010 — bounded sequential investigations
+
+Reuse normalized failure records, immutable signatures, redaction, signed tenant
+proofs and shared quotas. Add one tenant-owned investigation aggregate with a
+validated bounded document for stage records, evidence, history, hypotheses,
+plans, outcomes and reports. A composite source foreign key and forced RLS bind
+it to its failure/report. Idempotency keys prevent duplicate ordinary retries.
+
+Execute analysis synchronously with a strict time/context budget and one model
+call per attempt, under the existing transaction/proof lifetime. This avoids a
+new worker queue; interrupted requests roll back atomically and can be retried.
+Persist successful/failed stage summaries when the transaction completes.
+Approval and cancellation are separate authorized requests; no experiment runs
+while planning. Allowlisted experiments only inspect already stored evidence.
+They cannot establish a new reproduction and therefore produce INCONCLUSIVE
+verdicts. Browser/DOM/network recipes are explicitly unavailable. No runner,
+shell, filesystem probing or uploaded-code execution is introduced.
+
+Default to a transparent deterministic mock provider; optional explicitly
+configured loopback Ollama uses structured JSON, bounded I/O and no automatic
+fallback/download. Retrieval stays deterministic and tenant/project-scoped:
+exact/mode hashes plus bounded metadata comparisons. Embeddings and pgvector
+are deferred because no evaluated benefit justifies their resource cost here.
+
+Review outcome (2026-12-14): bounded character-trigram Jaccard replaces quadratic
+sequence alignment on untrusted text. Retry/browser comparison requires complete
+outcomes, so those recipes remain unavailable rather than treating metadata echoes
+as executed comparisons. Synthetic symptom agreement and diagnostic usefulness
+are reported separately (12/12 versus 10/12). All present recipes are evidence-only
+and cannot produce a verified fresh reproduction. Three total analysis attempts
+are allowed; latest document replaces prior attempt detail. Stage summaries are
+atomic request snapshots, not durable background-job progress. These limits avoid
+introducing a queue, runner or semantic index without evidence of need.

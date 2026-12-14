@@ -1,5 +1,48 @@
 # AFRA Project State & Health Ledger
 
+## Task 010 — investigation engine verified 2026-12-14
+
+- Implemented sequential extraction, scoped historical retrieval, one bounded
+  provider call, cited hypotheses, deterministic experiment planning, separate
+  owner/admin approval, bounded stored-evidence execution, evaluation and JSON
+  reports. Mock provider supports the complete workflow without a model service;
+  optional loopback Ollama transport is tested, live inference is not verified.
+- Added tenant-owned investigation persistence and `0008_investigations`, composite
+  source ownership, unique request IDs, forced signed-proof RLS and restricted
+  runtime grants. Shared create/retry/execute quotas preserve Task 008 admission.
+  Safe retries, three-attempt cap, version checks, cancellation and cross-instance
+  duplicate creation are tested. Tasks 003A and 004–009 regressions remain intact.
+- Applied the additive migration to `afra_dev` and `afra_private` from
+  `0007_rate_limits`; existing application row counts were preserved. Bidirectional
+  migration tests ran only in disposable PostgreSQL and SQLite databases. Actual
+  PostgreSQL tests cover no-context/forged/replayed proof denial, pooled reuse,
+  cross-tenant reads/writes, FK rejection and concurrent creation across two API
+  instances. SQLite results are not substituted for PostgreSQL evidence.
+- Final full PostgreSQL-enabled suite: **292 passed**. SQLite suite: **288 passed,
+  4 PostgreSQL-only skips**. Ruff, strict Mypy (**40 source files**), development
+  and private `pip check`, and diff checks passed. No new dependency was required.
+- Twelve-case synthetic evaluation: **12/12** complete workflows, **0/12** invalid
+  mock outputs, **11/11** valid cited references, **3/3** expected history matches
+  with zero unexpected matches, **12/12** symptom agreement but **10/12** diagnostic
+  target agreement. These authored cases do not establish real-world causal accuracy.
+- Independent read-only review found one P1 quadratic-similarity CPU risk and P2
+  recipe/timing/evaluation-label issues. Replaced comparison with bounded linear
+  trigrams, marked unsupported comparisons unavailable, corrected timestamps and
+  separated symptom agreement from diagnostic usefulness. Follow-up found no
+  remaining critical/high issue in the reviewed changes.
+- Updated installed private package and verified HTTPS ingestion-to-report flow,
+  approval, tenant denial, shared quotas and restricted database roles. Protected
+  backup/restore preserves investigation data and six forced-RLS tables. No active
+  database reset, downgrade, truncation or existing-record deletion occurred.
+- Status: **AI Investigation MVP ready for controlled testing with mock provider**.
+  Recipes analyze stored timeout evidence; absent retry/browser outcomes and DOM
+  are explicitly unavailable. No fresh browser execution occurs, so all implemented
+  recipe verdicts are INCONCLUSIVE. Public deployment, calibrated diagnosis,
+  semantic retrieval, live Ollama verification, durable asynchronous jobs and a
+  safe isolated runner remain pending. See [engine design](AI_INVESTIGATION_ENGINE.md).
+- Recommended next task: evaluate a configured local model against broader
+  labeled evidence and design the isolated runner boundary before enabling reruns.
+
 ## Task 009 — private deployment verified 2026-12-14
 
 - Deployed an installed Python wheel in a separate Windows venv, with direct TLS on loopback only and forwarded headers disabled. Docker/reverse proxies are absent on this host; the selected profile adds no hosting cost. A separate PostgreSQL 17 cluster holds synthetic data at migration head `0007_rate_limits`. `afra_dev` was not reset, downgraded or modified by deployment operations.
@@ -85,14 +128,14 @@
 ## 2. Completed Capabilities (Verified Working)
 
 ### A. Report Intake & Schema Validation
-- [`src/afra/intake/report_loader.py`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/src/afra/intake/report_loader.py):
+- [`src/afra/intake/report_loader.py`](../src/afra/intake/report_loader.py):
   - Safely loads Playwright JSON reporter outputs up to 10 MiB limit (`LoaderConfig`).
   - Guards against oversized files, non-UTF8 encodings, and malformed structures.
   - Extracts recursive suite hierarchies, spec definitions, test variants, and execution attempts.
   - Resolves explicit `run_id` parameter or extracts `runId` from report metadata.
 
 ### B. Failure Evidence Normalization & Stable Signatures
-- [`src/afra/evidence/normalize.py`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/src/afra/evidence/normalize.py):
+- [`src/afra/evidence/normalize.py`](../src/afra/evidence/normalize.py):
   - Normalizes ANSI styling codes, inconsistent line endings (`\r\n` -> `\n`), and path formats.
   - Strips Windows drive letters and makes paths relative to project root deterministically.
   - Classifies failures into conservative categories (`assertion_mismatch`, `timeout`, `locator_failure`, `navigation_failure`, `unknown`).
@@ -104,7 +147,7 @@
   - Normalizes volatile retry counts (`<N> × locator resolved`) and timeouts (`Timeout <TIMEOUT>`).
 
 ### C. Identity Model Decoupling
-- [`src/afra/models.py`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/src/afra/models.py):
+- [`src/afra/models.py`](../src/afra/models.py):
   - `TestIdentity`: captures logical test case location (`[project]::file::suite::title[::param]`).
   - `ExecutionAttemptIdentity`: captures single execution run and retry attempt (`run:{run_id}::{test_key}@retry:{retry}`).
   - `FailureSignature`: immutable failure representation.
@@ -114,25 +157,25 @@
 
 ## 3. Newly Created Setup Deliverables (Master Setup)
 
-1. [`AGENTS.md`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/AGENTS.md): Authoritative engineering constitution governing architecture, backend, frontend, database, AI engineering, code quality, security, and context management.
-2. [`docs/THREAT_MODEL.md`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/docs/THREAT_MODEL.md): Comprehensive security constitution analyzing 15 primary threat vectors, trust boundaries, and design controls.
+1. [`AGENTS.md`](../AGENTS.md): Authoritative engineering constitution governing architecture, backend, frontend, database, AI engineering, code quality, security, and context management.
+2. [`docs/THREAT_MODEL.md`](../docs/THREAT_MODEL.md): Comprehensive security constitution analyzing 15 primary threat vectors, trust boundaries, and design controls.
 3. **Specialized Codex Skills:**
-   - [`.agents/skills/afra-backend/SKILL.md`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/.agents/skills/afra-backend/SKILL.md): Backend, FastAPI, SQLAlchemy 2, Alembic, multi-tenancy.
-   - [`.agents/skills/afra-ai-engineering/SKILL.md`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/.agents/skills/afra-ai-engineering/SKILL.md): Agent workflows, ModelProvider abstraction, Ollama, pgvector RAG.
-   - [`.agents/skills/afra-security/SKILL.md`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/.agents/skills/afra-security/SKILL.md): Threat modeling, RBAC, tenant isolation, prompt injection defense.
-   - [`.agents/skills/afra-testing/SKILL.md`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/.agents/skills/afra-testing/SKILL.md): Testing strategies, regression preservation, AI evaluation.
-   - [`.agents/skills/afra-release/SKILL.md`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/.agents/skills/afra-release/SKILL.md): Docker multi-stage builds, CI/CD automation, zero-cost deployment.
+   - [`.agents/skills/afra-backend/SKILL.md`](../.agents/skills/afra-backend/SKILL.md): Backend, FastAPI, SQLAlchemy 2, Alembic, multi-tenancy.
+   - [`.agents/skills/afra-ai-engineering/SKILL.md`](../.agents/skills/afra-ai-engineering/SKILL.md): Agent workflows, ModelProvider abstraction, Ollama, pgvector RAG.
+   - [`.agents/skills/afra-security/SKILL.md`](../.agents/skills/afra-security/SKILL.md): Threat modeling, RBAC, tenant isolation, prompt injection defense.
+   - [`.agents/skills/afra-testing/SKILL.md`](../.agents/skills/afra-testing/SKILL.md): Testing strategies, regression preservation, AI evaluation.
+   - [`.agents/skills/afra-release/SKILL.md`](../.agents/skills/afra-release/SKILL.md): Docker multi-stage builds, CI/CD automation, zero-cost deployment.
 4. **Specialized Codex Agents:**
-   - [`.codex/config.toml`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/.codex/config.toml): Root agent configuration with max 3 concurrent threads and global rules.
-   - [`.codex/agents/repo_auditor.toml`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/.codex/agents/repo_auditor.toml): Read-only architectural, dependency, and coverage auditor.
-   - [`.codex/agents/security_reviewer.toml`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/.codex/agents/security_reviewer.toml): Read-only security, authentication, and tenant isolation reviewer.
+   - [`.codex/config.toml`](../.codex/config.toml): Root agent configuration with max 3 concurrent threads and global rules.
+   - [`.codex/agents/repo_auditor.toml`](../.codex/agents/repo_auditor.toml): Read-only architectural, dependency, and coverage auditor.
+   - [`.codex/agents/security_reviewer.toml`](../.codex/agents/security_reviewer.toml): Read-only security, authentication, and tenant isolation reviewer.
 5. **Project Documentation:**
-   - [`docs/ARCHITECTURE.md`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/docs/ARCHITECTURE.md): Modular monolith, control/execution plane decoupling, and data flows.
-   - [`docs/API_CONTRACTS.md`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/docs/API_CONTRACTS.md): Complete REST contracts for auth, projects, reports, investigations, and runner.
-   - [`docs/EXECUTION_PLAN.md`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/docs/EXECUTION_PLAN.md): 72-hour delivery plan, daily time allocations, and P0/P1/P2 priorities.
-   - [`docs/DECISIONS.md`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/docs/DECISIONS.md): Architectural decision records (D-001 through D-005).
-   - [`docs/DAILY_LOG.md`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/docs/DAILY_LOG.md): Engineering activity log.
-   - [`scripts/verify.ps1`](file:///C:/Users/Mohd%20Ashad/Downloads/automation-failure-reproduction-agent-starter/scripts/verify.ps1): Automated non-destructive verification script.
+   - [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md): Modular monolith, control/execution plane decoupling, and data flows.
+   - [`docs/API_CONTRACTS.md`](../docs/API_CONTRACTS.md): Complete REST contracts for auth, projects, reports, investigations, and runner.
+   - [`docs/EXECUTION_PLAN.md`](../docs/EXECUTION_PLAN.md): 72-hour delivery plan, daily time allocations, and P0/P1/P2 priorities.
+   - [`docs/DECISIONS.md`](../docs/DECISIONS.md): Architectural decision records (D-001 through D-005).
+   - [`docs/DAILY_LOG.md`](../docs/DAILY_LOG.md): Engineering activity log.
+   - [`scripts/verify.ps1`](../scripts/verify.ps1): Automated non-destructive verification script.
 
 ---
 

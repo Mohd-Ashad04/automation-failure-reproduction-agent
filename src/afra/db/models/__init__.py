@@ -111,6 +111,7 @@ class Report(Base):
 class Failure(Base):
     __tablename__ = "failures"
     __table_args__ = (
+        UniqueConstraint("organization_id", "report_id", "id", name="uq_failures_tenant_source"),
         Index("ix_failures_organization_report", "organization_id", "report_id"),
         Index("ix_failures_signature", "signature_hash"),
         Index("ix_failures_mode", "failure_mode_hash"),
@@ -129,3 +130,26 @@ class Failure(Base):
     is_sufficient: Mapped[bool] = mapped_column(default=False)
     evidence: Mapped[dict[str, object]] = mapped_column(JSON, default=dict)
     report: Mapped[Report] = relationship(back_populates="failures")
+
+
+class Investigation(Base):
+    __tablename__ = "investigations"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "request_id", name="uq_investigations_request"),
+        ForeignKeyConstraint(["organization_id", "report_id", "failure_id"],
+            ["failures.organization_id", "failures.report_id", "failures.id"], name="fk_investigations_source"),
+        Index("ix_investigations_source", "organization_id", "report_id", "failure_id"),
+        Index("ix_investigations_status", "organization_id", "status"),
+        CheckConstraint("attempts BETWEEN 1 AND 3", name="ck_investigations_attempts"),
+        CheckConstraint("status IN ('awaiting_approval','completed','failed','cancelled')", name="ck_investigations_status"),
+    )
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=_uuid)
+    organization_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), nullable=False)
+    report_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), nullable=False)
+    failure_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), nullable=False)
+    request_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, default=1)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    document: Mapped[dict[str, object]] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
