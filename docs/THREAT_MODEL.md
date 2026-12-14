@@ -215,3 +215,32 @@ HMAC key consistent across instances. Changing the window or rotating the key
 can reset some quotas during rollout. Fixed windows can admit two bursts around
 a boundary. A proxy should also enforce network and concurrency controls for
 public traffic.
+
+## Task 009 — private deployment boundary
+
+The private API and separate database bind only to loopback. API TLS uses an
+explicitly trusted local certificate; proxy headers are disabled and no HTTP
+listener exists. Host/CORS allowlists and hidden API documentation reduce
+accidental exposure but are not authorization boundaries. JWT, membership,
+signed proofs and shared quotas remain mandatory. An attacker controlling a
+local account/process or the operating system is outside this deployment's
+network boundary; never add a tunnel or forward these ports without review.
+
+Private configuration rejects development targets, SQLite fallback, migration
+credentials, disabled rate limits and wildcard policies. Runtime credentials,
+TLS keys and backup archives reside in an ignored directory owned by and
+ACL-restricted to the operating user. Administrators can still access them.
+Local database traffic is not encrypted; only loopback is supported. Disk
+encryption, off-host encrypted backup and automated certificate renewal are
+operator/deployment follow-ups.
+
+Logging formats only allowlisted event names and safe scalar fields. Arbitrary
+messages, exceptions, headers, URLs, bodies and uploaded evidence are omitted;
+client-supplied correlation IDs are not trusted. Review corrected an inherited
+database-target bypass and a formatter fallback that could disclose arbitrary
+log messages. Readiness checks required auth/issuer/limiter grants without writes.
+
+The dependency scanner covers Python package advisories, not native Python,
+PostgreSQL, OpenSSL or Windows security. Development-only tools retain separate
+advisories. A same-cluster restore proves backup usability, not recovery from
+host loss. Manual supervision, retention, alerting and renewal remain risks.

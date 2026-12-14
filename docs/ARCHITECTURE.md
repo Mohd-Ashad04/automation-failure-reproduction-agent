@@ -229,3 +229,21 @@ the role password separately from Alembic. Migration `0007_rate_limits` must
 be applied before serving traffic. The limiter pool accepts the asyncpg URL
 `ssl` option. On SQLite, a separate key is preferred and the default fallback
 derives a domain-separated key from the configured JWT secret.
+
+## Task 009 — restricted private operations
+
+The private profile runs an installed Python wheel under a normal Windows user,
+with Uvicorn terminating TLS on loopback only and no trusted forwarded headers.
+An independent PostgreSQL cluster holds synthetic deployment data and separate
+runtime/auth/limiter credentials. The API has no migration credentials; migrations
+and backups are explicit operator actions. Private startup validates the exact
+private target and required configuration, and checks database connectivity and
+role privileges. Development keeps its existing `.env` and SQLite behavior.
+
+Liveness/readiness routes, explicit host/CORS policy, generated request IDs and
+allowlisted JSON logs provide the operational foundation. OS ACLs protect local
+keys, configuration, database data and backups. Docker is not available on the
+selected host; this milestone uses a pinned Windows venv instead. See
+[PRIVATE_DEPLOYMENT.md](PRIVATE_DEPLOYMENT.md) for the architecture diagram,
+commands, backup/recovery procedure and limits. This is not the future public
+demo hosting architecture.

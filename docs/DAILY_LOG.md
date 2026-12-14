@@ -1,5 +1,14 @@
 # AFRA Daily Engineering Log
 
+## 2026-12-14 — Task 009 private deployment verification completed
+
+- Selected a zero-hosting-cost, loopback-only Windows deployment because Docker and reverse proxies are unavailable. Installed a pinned runtime wheel/venv, independent PostgreSQL cluster, independent role/JWT/limiter secrets and 30-day private TLS certificate in ignored, owner-restricted storage. Normal-user launch is enforced by the PowerShell wrapper. No development database reset or destructive migration was performed.
+- Added private startup validation, host/CORS restrictions, hidden API docs, safe JSON logs, generated correlation IDs, health/readiness and graceful shutdown. Independent review corrected inherited-target redirection and logging fallback disclosure; readiness now checks auth/issuer/limiter grants without writes.
+- Live HTTPS, authentication, tenant isolation, signed proofs, ingestion, shared throttling, loopback-only listeners and denied non-loopback connections passed. Verified readiness 503/200 when removing/restoring only the private limiter INSERT grant. Canary/secret log checks passed. Recovery after interruption and graceful restart retained all application row counts.
+- Backup/restore verified on generated disposable databases, with row-count/revision/signing-key/RLS preservation and cleanup. `afra_private` is at `0007_rate_limits`; no new migration was required. An initial Windows child-output-handle hang was fixed; the stopped incomplete bootstrap is retained under protected ignored storage.
+- Full PostgreSQL-enabled regression: 254 passed; SQLite: 251 passed, 3 PostgreSQL-only skips; final focused deployment tests: 15 passed. Ruff, strict Mypy (32 source files), both pip checks and diff checks passed. pip-audit of all 41 installed deployment packages found no known vulnerabilities after the packaging-tool update; development pytest/pip and native binary coverage remain separate limitations.
+- Updated architecture, threat model, decisions, API contracts, state, execution plan and deployment runbook. Recommendation is private controlled testing only. Manual supervision, renewal, monitoring response, retention and off-host recovery remain operator responsibilities; public-demo and production readiness are not claimed.
+
 ## 2026-12-11 — Task 008 shared abuse protection verified
 
 - Replaced process-local registration counters with PostgreSQL fixed windows behind a storage protocol; added login and upload policies, global/source gates before body parsing, verified tenant quotas, private HMAC identifiers, indexed bounded cleanup, and fail-closed storage behavior. The separate limiter login has no identity, evidence, or signing-authority grants. SQLite stays supported.

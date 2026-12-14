@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -11,7 +12,8 @@ ENV_FILE = PROJECT_ROOT / ".env"
 
 def load_environment() -> None:
     """Load the project .env without overriding values already in the process."""
-    load_dotenv(dotenv_path=ENV_FILE, override=False)
+    if os.getenv("AFRA_ENV", "development") == "development":
+        load_dotenv(dotenv_path=ENV_FILE, override=False)
 
 
 load_environment()

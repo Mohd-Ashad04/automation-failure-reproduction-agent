@@ -212,3 +212,23 @@ within an organization. The environment template documents overrides and
 the explicit enable switch. Retry timing comes from the database window.
 Storage-outage retries default to five seconds and can be overridden with
 `AFRA_RATE_LIMIT_UNAVAILABLE_RETRY_SECONDS`; this does not change the request timeout.
+
+## Task 009 — private single-machine deployment (2026-12-11)
+
+Select a Windows user-owned Python virtual environment and direct Uvicorn TLS,
+bound only to 127.0.0.1. No HTTP listener or forwarded-header trust is needed.
+Docker and reverse proxies are unavailable on the inspected host. A VPS or
+private cloud would require an account, ongoing resources and network policy;
+neither is necessary for this private milestone. No resources are purchased.
+
+Use a separate PostgreSQL 17 cluster on loopback with independently generated
+role passwords and deployment secrets. Reusing cluster-wide role passwords
+from afra_dev would not provide independent deployment credentials. Do not
+alter afra_dev. Use explicit deployment configuration, a pinned dependency
+snapshot, OS-restricted secret/backup storage, health probes and sanitized JSON
+logs. Database traffic stays on loopback; remote databases are outside this
+profile. A private certificate is explicitly trusted by clients, without adding
+a CA to the machine trust store. This zero-hosting-cost target is for controlled
+testing only; unattended service supervision, off-host recovery and public
+demo independence require a later deployment decision. Live verification and
+remaining limits are recorded in PROJECT_STATE.md (2026-12-14).

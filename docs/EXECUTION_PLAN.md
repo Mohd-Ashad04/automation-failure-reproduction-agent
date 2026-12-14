@@ -2,14 +2,14 @@
 
 > **Original planning target:** 72 Hours (3 Working Days)
 >
-> **Status:** Backend foundation verified through Task 007. The time blocks below are planning estimates.
+> **Status:** Backend foundation and Task 009 private controlled deployment are verified. The time blocks below are planning estimates; public hosting remains pending.
 >
 > **Infrastructure Cost:** $0.00 (Zero Mandatory Paid Services)
 
 | Milestone | Current status |
 |---|---|
 | Day 1 backend foundation | Verified through Task 008, including SQLite and PostgreSQL, authentication, tenant isolation, shared abuse limits, and Playwright report ingestion. See [project state](PROJECT_STATE.md) for evidence and limitations. |
-| Day 1 frontend and remaining deployment controls | Pending. Health and readiness endpoints, CORS, and deployment validation are pending. Task 008 implements shared registration, login, and upload limits. |
+| Day 1 frontend and remaining deployment controls | Frontend pending. Task 009 adds private HTTPS, health/readiness, host/CORS controls, protected configuration, logs and backup/restore. Public hosting and unattended operations remain pending. |
 | Day 2 AI and retrieval | Planned. |
 | Day 3 runner, reporting, packaging, and deployment | Planned. Public deployment remains gated on security and release verification. |
 
@@ -25,7 +25,7 @@
 | **00:00 – 02:00** | **Database & Migrations** | Set up async SQLAlchemy and Alembic for organizations, users, memberships, projects, reports, and failures. Verify bidirectional migrations. | P0 |
 | **02:00 – 04:00** | **Authentication & RBAC** | Implement Argon2 password hashing, JWT verification, membership checks, and role requirements. Verify 401 and 403 handling. | P0 |
 | **04:00 – 06:00** | **Core AFRA Integration** | Integrate `afra.intake.report_loader` and `afra.evidence.normalize` into persistence and test report uploads. | P0 |
-| **06:00 – 08:00** | **FastAPI Application Scaffold** | Wire authentication, projects, and reports with error formatting, upload limits, and registration throttling. Task 008 adds shared abuse limits. Health checks and CORS remain pending. | P0 |
+| **06:00 – 08:00** | **FastAPI Application Scaffold** | Authentication, projects, reports, error formatting and upload limits implemented. Task 008 adds shared abuse limits; Task 009 adds health probes and private host/CORS policy. | P0 |
 | **08:00 – 10:00** | **Frontend Foundation** | Next.js 14 App Router scaffold with Tailwind CSS, typed API client, authentication views (login/register), and project dashboard. | P0 |
 | **10:00 – 12:00** | **Day 1 Verification & Hardening** | Automated tenant isolation test suite, full regression suite execution, clean linting/typing (`ruff`, `mypy`), and day-end audit log update. | P0 |
 

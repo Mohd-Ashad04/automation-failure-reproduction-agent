@@ -27,6 +27,7 @@ secrets/
 *.sqlite3
 .pytest_task*/
 .afra_task*/
+.afra_private/
 data/
 artifacts/
 traces/

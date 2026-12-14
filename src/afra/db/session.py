@@ -11,11 +11,13 @@ from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from afra.config import PROJECT_ROOT, load_environment
+from afra.deployment import DeploymentSettings
 
 load_environment()
+DeploymentSettings.from_environment()
 
 DATABASE_URL = os.getenv("AFRA_DATABASE_URL") or f"sqlite+aiosqlite:///{PROJECT_ROOT / 'afra.db'}"
-engine = create_async_engine(DATABASE_URL, pool_pre_ping=True)
+engine = create_async_engine(DATABASE_URL, pool_pre_ping=True, hide_parameters=True)
 if engine.dialect.name == "sqlite":
     @event.listens_for(engine.sync_engine, "connect")
     def sqlite_integrity(connection: Any, _: Any) -> None:
@@ -24,7 +26,7 @@ if engine.dialect.name == "sqlite":
 
 SessionFactory = async_sessionmaker(engine, expire_on_commit=False)
 _auth_url = os.getenv("AFRA_AUTH_DATABASE_URL")
-auth_engine = create_async_engine(_auth_url, pool_pre_ping=True) if _auth_url else None
+auth_engine = create_async_engine(_auth_url, pool_pre_ping=True, hide_parameters=True) if _auth_url else None
 
 
 async def get_session() -> AsyncIterator[AsyncSession]:

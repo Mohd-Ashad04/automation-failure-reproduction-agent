@@ -37,6 +37,8 @@ handlers can have a different shape.
 
 | Method and path | Request | Success |
 |---|---|---|
+| `GET /api/v1/health` | No credentials; private deployment network boundary still applies | 200 with `{"status":"ok"}`. |
+| `GET /api/v1/health/ready` | No credentials; private deployment network boundary still applies | 200 with `{"status":"ready"}` or 503 with `{"status":"unavailable"}`; no infrastructure details. |
 | `POST /api/v1/auth/register` | JSON with `email`, `password` (12 to 128 characters), and `organization_name` (1 to 200 characters, nonblank) | 202 with the same message for valid new and duplicate registrations. A newly created user owns its new organization and obtains its token through login. |
 | `POST /api/v1/auth/login` | JSON with `email` and `password` (1 to 128 characters) | 200 with access token and an organization ID from the user's memberships. Invalid credentials return 401, and users without memberships receive 403. |
 | `GET /api/v1/projects` | Tenant headers | 200 with an array of projects in the selected organization. |
@@ -213,20 +215,11 @@ Submits captured execution evidence from the reproduction attempt.
 
 ---
 
-## Planned System Health Endpoints
+## Operational endpoints and private exposure
 
-### `GET /api/v1/health` (Public)
-Liveness probe returning HTTP 200.
-```json
-{ "status": "ok", "version": "0.1.0" }
-```
-
-### `GET /api/v1/health/ready` (Public)
-Readiness probe verifying PostgreSQL and pgvector availability.
-```json
-{
-  "status": "ready",
-  "database": "connected",
-  "pgvector": "available"
-}
-```
+Health routes are implemented as listed above. PostgreSQL readiness checks the
+three pools and required authentication/limiter permissions without consuming
+quotas. It does not claim pgvector or AI readiness. Requests receive generated
+`X-Request-ID` values. Private mode hides `/docs`, `/redoc` and `/openapi.json`,
+requires explicitly allowed hosts and restricts CORS to configured HTTPS origins,
+GET/POST and the actual authentication/content/organization headers.
