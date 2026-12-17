@@ -1,5 +1,17 @@
 # AFRA Daily Engineering Log
 
+## 2026-12-17 — Task 011 hybrid diagnosis
+
+- Added independent rules for Playwright symptoms and preserved their findings
+  after provider failure. Reused the investigation document, provider gateway,
+  bounded retries and approval routes.
+- Added opt-in Gemini REST support with mocked HTTP verification and a minimized
+  evidence projection. Extended the existing synthetic dataset to 14 cases and
+  evaluated deterministic symptoms separately from mock hypothesis targets.
+- PostgreSQL-enabled regression passed 319 tests. SQLite regression passed 315
+  with four PostgreSQL-only skips. Ruff, strict Mypy, dependency and diff checks
+  passed. The investigation JSON changes require no migration.
+
 ## 2026-12-14 — Task 010 sequential investigation MVP
 
 - Reused normalization, redaction, signed tenant proofs and shared quota storage.

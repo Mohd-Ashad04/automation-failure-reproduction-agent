@@ -1,5 +1,13 @@
 # AFRA System Architecture
 
+## Implemented Task 011 slice (2026-12-17)
+
+The existing evidence stage classifies recorded symptoms independently of the
+hypothesis provider. The provider receives findings and scoped history, and the
+application validates output and evidence ownership. Provider failures leave the
+findings in a provisional report. Optional Gemini uses the same gateway as the
+offline mock. See [hybrid diagnosis](AI_INVESTIGATION_ENGINE.md#task-011-hybrid-diagnosis).
+
 ## Implemented Task 010 slice (2026-12-14)
 
 The sequential investigation engine is implemented in `afra.ai` with a bounded

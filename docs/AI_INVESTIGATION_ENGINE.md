@@ -1,5 +1,74 @@
 # Task 010: Sequential investigation engine
 
+## Task 011 hybrid diagnosis
+
+The evidence stage runs `afra.ai.diagnostics.classify` before any provider call.
+Explicit rules inspect the stored primary error and fall back to a normalized
+category when the text supplies no match. Findings cover timeout, locator
+resolution, strict-mode ambiguity, assertion, navigation, execution interruption
+and network symptoms. Co-occurring signals, unknown classifications and missing
+or truncated text are recorded. Finding IDs derive from the failure ID and
+category. Citations refer to extracted evidence from that failure.
+
+`explicit_signal` means recorded text matched a rule. `normalized_label` means
+the classification relies on an existing derived category. `insufficient` means
+the available evidence cannot support a specific classification. These labels
+describe support for symptoms. Causal attribution and calibrated confidence are
+outside the classifier's scope.
+
+```mermaid
+flowchart LR
+  A[Authorized normalized failure] --> B[Extract evidence and classify symptoms]
+  B --> C[Provider diagnosis with scoped history]
+  B --> E[Persist deterministic findings]
+  C --> D[Validate schema and owned evidence citations]
+  D --> E
+  D --> F[Existing plan and approval workflow]
+```
+
+Findings and provisional reports persist when the provider is unavailable or
+its answer is rejected. Analysis failure still enters the existing `failed`
+state and supports retry. Plans require successful hypothesis validation and
+experiments retain the separate approval boundary. Older stored documents load
+with empty findings and an absent diagnosis status.
+
+### Provider configuration
+
+`AFRA_LLM_PROVIDER=mock` and `AFRA_LLM_MODEL=mock-v1` select the offline default.
+Existing configurations can use `AFRA_AI_PROVIDER` when `AFRA_LLM_PROVIDER` is
+unset. The Task 010 loopback adapter retains its existing configuration. All
+providers use `ModelProvider` and the bounded `ProviderGateway`.
+
+For Gemini, first confirm the model has quota in a free-tier project. Set
+`AFRA_LLM_PROVIDER=gemini`, set `AFRA_LLM_MODEL` to that model ID, and provide
+`GEMINI_API_KEY` through the process environment or an ignored local `.env`.
+Use synthetic or approved evidence and review Google's data terms before enabling
+the adapter. The application cannot determine the billing tier or guarantee free
+quota. See [Gemini billing](https://ai.google.dev/gemini-api/docs/billing) and
+[Gemini API keys](https://ai.google.dev/gemini-api/docs/api-key).
+
+The Gemini adapter uses the existing HTTP client with a fixed HTTPS endpoint and
+the key in a header. JSON mode uses the existing hypothesis schema in trusted
+instructions. The user message contains selected primary error text, deterministic
+findings and tenant-local similarity metadata. Stack traces, attachments, terminal
+output and report/failure database IDs are excluded from this projection. A timeout,
+connection failure, HTTP 429 or authentication failure marks diagnosis unavailable.
+Malformed, oversized and invalid results are rejected. Error bodies are discarded,
+and provider failures never trigger an automatic provider switch. Local schema
+and citation validation remain authoritative. Gemini verification used mocked HTTP.
+See [Gemini REST generateContent](https://ai.google.dev/api/generate-content).
+
+### Task 011 evaluation
+
+`python scripts/evaluate_investigations.py` extends the existing synthetic set
+with zero-element locator resolution and combined navigation/network failure.
+The independent classifier matched **14/14** authored symptom sets. The mock
+completed **14/14** workflows and matched **11/14** diagnostic targets. The results
+measure behavior on these fixtures. Real-world causal accuracy and Gemini model
+quality remain unmeasured.
+
+## Task 010 baseline
+
 This API-first modular-monolith slice uses existing normalized failures. It does
 not reconstruct or retain the original uploaded report: existing ingestion keeps
 normalized failures and report metadata. No uploaded attachment is opened.
@@ -126,9 +195,10 @@ mutations. All lookups retain organization predicates. Data still relies on the
 Task 007 trust boundary: API/auth authority and PostgreSQL superuser are trusted;
 arbitrary `afra_runtime` SQL alone cannot forge tenant access.
 
-## Reproducible evaluation
+## Historical Task 010 evaluation
 
-Run `python scripts/evaluate_investigations.py`. Twelve authored synthetic cases
+At revision `6c94f24`, `scripts/evaluate_investigations.py` ran twelve authored synthetic cases.
+See [Task 011 evaluation](#task-011-evaluation) for the current command and cohort. The original cases
 cover ambiguity, visibility, timeout, navigation, network, assertion, browser,
 insufficient/conflicting evidence, empty history, same symptom/different cause
 and prompt injection. This runs core stages and actual SQLite retrieval, not a

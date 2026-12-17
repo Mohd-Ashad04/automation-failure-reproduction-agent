@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from pydantic import ValidationError
 
 from afra.ai.contracts import (
+    DiagnosisStatus,
     Evaluation,
     EvidenceCollection,
     ExperimentPlan,
@@ -22,6 +23,7 @@ from afra.ai.contracts import (
     StageName,
     StageRecord,
 )
+from afra.ai.diagnostics import classify
 from afra.ai.evidence import extract
 from afra.ai.providers import ProviderError, ProviderGateway
 from afra.evidence.redaction import redact
@@ -201,6 +203,8 @@ def report(doc: InvestigationDocument, source: FailureInput) -> InvestigationDoc
             "category": source.category,
         },
         "observed_evidence": doc.evidence.model_dump(mode="json") if doc.evidence else None,
+        "deterministic_findings": [finding.model_dump(mode="json") for finding in doc.findings],
+        "diagnosis_status": doc.diagnosis_status,
         "deterministic_history": doc.history.model_dump(mode="json") if doc.history else None,
         "model_hypotheses": doc.hypotheses.model_dump(mode="json") if doc.hypotheses else None,
         "proposed_experiments": [p.model_dump(mode="json") for p in doc.plans],
@@ -219,18 +223,30 @@ def report(doc: InvestigationDocument, source: FailureInput) -> InvestigationDoc
 async def analyze(
     source: FailureInput, history: RetrievalResult, gateway: ProviderGateway
 ) -> InvestigationDocument:
-    doc = InvestigationDocument(stages=tuple(StageRecord(name=n) for n in STAGES))
+    doc = InvestigationDocument(
+        stages=tuple(StageRecord(name=n) for n in STAGES), diagnosis_status="not_attempted"
+    )
     stage: StageName = "evidence"
     started = datetime.now(UTC)
     try:
         evidence = extract(source)
-        doc = mark(doc.model_copy(update={"evidence": evidence}), stage, started=started)
+        findings = classify(source.failure_id, evidence)
+        doc = mark(
+            doc.model_copy(update={"evidence": evidence, "findings": findings}),
+            stage,
+            started=started,
+        )
         stage = "history"
         doc = mark(doc.model_copy(update={"history": history}), stage)
         stage = "hypotheses"
         started = datetime.now(UTC)
         response = await gateway.generate(
-            ProviderInput(evidence=evidence, history=history, source_category=source.category)
+            ProviderInput(
+                evidence=evidence,
+                history=history,
+                source_category=source.category,
+                findings=findings,
+            )
         )
         hypotheses = HypothesisBatch.model_validate(redact(json.loads(response.content)))
         valid = {e.id for e in evidence.items}
@@ -245,6 +261,7 @@ async def analyze(
             doc.model_copy(
                 update={
                     "hypotheses": hypotheses,
+                    "diagnosis_status": "completed",
                     "provider": str(redact(response.provider)),
                     "usage": response.usage,
                 }
@@ -265,6 +282,21 @@ async def analyze(
         )
         return report(doc, source)
     except ProviderError as exc:
-        return mark(doc, stage, exc.code, started)
+        failure_code = exc.code
+        state: DiagnosisStatus = (
+            "rejected"
+            if exc.code
+            in {
+                "INVALID_PROVIDER_OUTPUT",
+                "INVALID_EVIDENCE_REFERENCE",
+                "PROVIDER_OUTPUT_TOO_LARGE",
+            }
+            else "unavailable"
+        )
     except (ValidationError, ValueError, TypeError, RecursionError):
-        return mark(doc, stage, "INVALID_STAGE_OUTPUT", started)
+        failure_code = "INVALID_STAGE_OUTPUT"
+        state = "rejected"
+    doc = mark(doc, stage, failure_code, started)
+    if stage == "hypotheses":
+        return report(doc.model_copy(update={"diagnosis_status": state}), source)
+    return doc

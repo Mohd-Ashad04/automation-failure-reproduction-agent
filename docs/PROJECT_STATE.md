@@ -1,5 +1,25 @@
 # AFRA Project State & Health Ledger
 
+## Task 011 — hybrid diagnostic foundation (2026-12-17)
+
+- The existing evidence stage now classifies recorded Playwright symptoms before
+  the provider call. Findings include stable IDs, source-owned citations and an
+  explicit evidence basis. Provider errors preserve findings in a provisional
+  report and leave the investigation eligible for its existing retry flow.
+- The offline mock remains default. Optional Gemini uses the existing gateway
+  and HTTP dependency. Mocked HTTP covers transport, quota, malformed output and
+  credential handling. Live Gemini, free-tier availability for a particular
+  account and real-world causal accuracy remain unverified.
+- The 14-case synthetic evaluation matched 14/14 authored symptom sets and
+  finished 14/14 mock workflows. The mock matched 11/14 diagnostic targets.
+  Scope, RLS, approval and migration history remain governed by existing controls.
+- Verification passed with **319 PostgreSQL-enabled tests** and **315 SQLite
+  regression tests**, with four PostgreSQL-only skips in the SQLite run. Ruff,
+  strict Mypy (42 source files), dependency and secret checks passed. Alembic head
+  remains `0008_investigations`.
+
+See [the hybrid investigation design](AI_INVESTIGATION_ENGINE.md#task-011-hybrid-diagnosis).
+
 ## Task 010 — investigation engine verified 2026-12-14
 
 - Implemented sequential extraction, scoped historical retrieval, one bounded
@@ -104,13 +124,14 @@
 - Remaining security work includes RLS with a restricted application role, composite tenant-aware foreign keys, organization FKs, and role validation/enforcement. Current single-column FKs do not enforce matching organizations. PostgreSQL integration verification does not establish public-demo security readiness.
 
 
-> **Last Updated:** 2026-11-18 (Day 1 backend MVP implementation)
-> **Active Milestone:** Day 1 authentication and tenant isolation foundation
-> **Next Milestone:** Day 2 AI implementation after security review
+### Historical Day 1 snapshot (2026-11-18)
+
+The sections below record the backend MVP at that date. The milestone entries
+above describe subsequent implementation and verification.
 
 ---
 
-## 1. Current Repository & Operational Health
+## 1. Repository and operational health at the Day 1 baseline
 
 ### Baseline Quality Metrics
 - **Automated Tests:** **202 passed** in 0.57s across 4 test suites (`tests/test_audit_signatures.py`, `tests/test_normalize.py`, `tests/test_real_report.py`, `tests/test_report_loader.py`).
@@ -118,7 +139,7 @@
 - **Type Checker (Mypy):** **Clean** (`Success: no issues found in 6 source files` under strict mode).
 - **Whitespace / Formatting:** **Clean** (`git diff --check` passes with zero warnings).
 
-### Git Working Tree Status
+### Git working tree recorded on Day 1
 - **Active Branch:** `dev`
 - **Committed Baseline:** `dd32c8d feat: add Playwright report ingestion and failure normalization`
 - **Working Tree State:** Clean and deterministic. All Task 003A.1–003A.8 additions preserved.

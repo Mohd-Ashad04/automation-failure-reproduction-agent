@@ -97,8 +97,8 @@ persisted as stage error codes in a run with status `failed`.
 |---|---|---|
 | POST | `/reports/{report_id}/investigations` | 201; body `{ "request_id": "<UUID>", "failure_id": "<UUID>" }`; synchronous analysis, idempotent per organization/request UUID |
 | GET | `/investigations/{id}` | 200; ID, source references, status, attempts, version and validated stage document |
-| GET | `/investigations/{id}/status` | 200; status, attempts and persisted stage summaries |
-| GET | `/investigations/{id}/report` | 200; status, provisional flag and structured report (null if analysis failed before reporting) |
+| GET | `/investigations/{id}/status` | 200; status, attempts, diagnosis status and persisted stage summaries |
+| GET | `/investigations/{id}/report` | 200; status, provisional flag and structured report, including deterministic findings when available |
 | GET | `/investigations/{id}/experiments` | 200; plans and recorded results |
 | POST | `/investigations/{id}/execute` | 200; body `{ "approved": true, "experiment_ids": ["<persisted ID>"] }`; owner/admin, maximum four IDs; retries reuse results |
 | POST | `/investigations/{id}/retry` | 200; owner/admin, failed runs only, three total analysis attempts maximum |
@@ -108,6 +108,16 @@ States are `awaiting_approval`, `completed`, `failed`, `cancelled`. A plan never
 executes automatically. Final completion means every planned recipe has a recorded
 result, which can explicitly be unavailable; it does not mean reproduction.
 The implemented evidence-only recipes produce `INCONCLUSIVE` verdicts.
+
+Task 011 adds `document.findings` and `diagnosis_status` to new investigations.
+Reports separate `deterministic_findings` from `model_hypotheses`.
+`diagnosis_status` is `not_attempted`, `completed`, `unavailable` or `rejected`.
+`completed` means a provider response passed application validation, including
+offline mock responses. `unavailable` covers provider failures such as timeout
+or quota denial. `rejected` covers malformed output and invalid citations. Both
+failure states retain a provisional report with findings and the existing
+investigation retry rules. Legacy stored documents can omit the new fields and
+return a null diagnosis status. Missing Gemini configuration fails at startup.
 
 Ordinary duplicate creation returns the same run. Reusing a request UUID for a
 different authorized source returns 409. Unknown/duplicate experiment IDs return

@@ -1,4 +1,4 @@
-"""One deterministic provider or explicitly configured local Ollama; no tool execution."""
+"""Provider protocol, default offline mock, legacy local adapter and bounded gateway."""
 
 import asyncio
 import json
@@ -200,12 +200,28 @@ class ProviderGateway:
 
 
 def configured_provider() -> ProviderGateway:
-    name = os.getenv("AFRA_AI_PROVIDER", "mock")
-    timeout = float(os.getenv("AFRA_AI_TIMEOUT_SECONDS", "8"))
+    name = os.getenv("AFRA_LLM_PROVIDER") or os.getenv("AFRA_AI_PROVIDER", "mock")
+    try:
+        timeout = float(os.getenv("AFRA_AI_TIMEOUT_SECONDS", "8"))
+    except ValueError:
+        raise ValueError("AFRA_AI_TIMEOUT_SECONDS must be in (0,15]") from None
     if not 0 < timeout <= 15:
         raise ValueError("AFRA_AI_TIMEOUT_SECONDS must be in (0,15]")
     if name == "mock":
+        if os.getenv("AFRA_LLM_MODEL", "mock-v1") not in {"", "mock-v1"}:
+            raise ValueError("AFRA_LLM_MODEL must be mock-v1 when using the mock provider")
         return ProviderGateway(MockModelProvider(), timeout)
+    if name == "gemini":
+        from afra.ai.gemini import GeminiProvider
+
+        return ProviderGateway(
+            GeminiProvider(
+                os.getenv("AFRA_LLM_MODEL", "").strip(),
+                os.getenv("GEMINI_API_KEY", "").strip(),
+                timeout,
+            ),
+            timeout,
+        )
     if name == "ollama":
         return ProviderGateway(
             OllamaProvider(
@@ -213,4 +229,4 @@ def configured_provider() -> ProviderGateway:
             ),
             timeout,
         )
-    raise ValueError("Unsupported AFRA_AI_PROVIDER")
+    raise ValueError("Unsupported AFRA_LLM_PROVIDER (legacy AFRA_AI_PROVIDER)")

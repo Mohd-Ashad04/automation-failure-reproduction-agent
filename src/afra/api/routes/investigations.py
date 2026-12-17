@@ -193,6 +193,7 @@ async def get_status(
         "status": row.status,
         "attempts": row.attempts,
         "stages": row.document.get("stages", []),
+        "diagnosis_status": row.document.get("diagnosis_status"),
     }
 
 

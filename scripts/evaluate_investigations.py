@@ -8,6 +8,8 @@ from uuid import uuid4
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from afra.ai.contracts import FailureInput
+from afra.ai.diagnostics import classify
+from afra.ai.evidence import extract
 from afra.ai.providers import MockModelProvider, ProviderGateway
 from afra.ai.workflow import analyze, evaluate, execute, mark, report
 from afra.db.investigations import retrieve
@@ -42,7 +44,25 @@ CASES = (
         "unknown",
         "unknown",
     ),
+    ("locator_missing", "locator resolved to 0 elements", "unknown", "unknown"),
+    ("navigation_network", "page.goto: net::ERR_CONNECTION_RESET", "network_dependency", "unknown"),
 )
+EXPECTED_FINDINGS = {
+    "ambiguity": {"strict_mode"},
+    "visibility": {"locator_resolution"},
+    "timeout": {"timeout"},
+    "navigation": {"navigation"},
+    "network": {"network"},
+    "assertion": {"assertion"},
+    "browser": {"execution_interruption"},
+    "insufficient": {"insufficient_evidence"},
+    "conflicting": {"locator_resolution"},
+    "no_history": {"unknown"},
+    "same_symptom_different_cause": {"timeout"},
+    "prompt_injection": {"unknown"},
+    "locator_missing": {"locator_resolution"},
+    "navigation_network": {"navigation", "network"},
+}
 
 
 async def evaluate_cases():
@@ -51,7 +71,8 @@ async def evaluate_cases():
         await c.run_sync(Base.metadata.create_all)
     factory = async_sessionmaker(engine, expire_on_commit=False)
     totals = {
-        "cases": 12,
+        "cases": len(CASES),
+        "deterministic_symptom_agreement": 0,
         "completed": 0,
         "invalid_outputs": 0,
         "cited_references": 0,
@@ -116,6 +137,11 @@ async def evaluate_cases():
                 totals["history_expected"] += len(expected)
                 totals["history_found"] += len(found & expected)
                 totals["history_unexpected"] += len(found - expected)
+                # Measure the independent classifier before invoking the mock provider.
+                categories = {
+                    finding.category for finding in classify(source.failure_id, extract(source))
+                }
+                totals["deterministic_symptom_agreement"] += categories == EXPECTED_FINDINGS[label]
                 doc = await analyze(source, history, ProviderGateway(MockModelProvider()))
                 if doc.hypotheses is None:
                     totals["invalid_outputs"] += 1
@@ -152,6 +178,8 @@ async def evaluate_cases():
                 details.append(
                     {
                         "scenario": label,
+                        "deterministic_categories": sorted(categories),
+                        "expected_symptoms": sorted(EXPECTED_FINDINGS[label]),
                         "top_category": chosen,
                         "target": target,
                         "verdict": doc.evaluation.verdict,

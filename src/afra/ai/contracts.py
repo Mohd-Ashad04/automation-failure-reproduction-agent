@@ -54,6 +54,30 @@ class EvidenceCollection(Contract):
     limitations: tuple[str, ...] = Field(max_length=20)
 
 
+FindingCategory = Literal[
+    "timeout",
+    "locator_resolution",
+    "strict_mode",
+    "assertion",
+    "navigation",
+    "execution_interruption",
+    "network",
+    "insufficient_evidence",
+    "unknown",
+]
+DiagnosisStatus = Literal["not_attempted", "completed", "unavailable", "rejected"]
+FindingCertainty = Literal["explicit_signal", "normalized_label", "insufficient"]
+
+
+class DiagnosticFinding(Contract):
+    id: str = Field(pattern=r"^df_[a-f0-9]{16}$")
+    category: FindingCategory
+    supporting: tuple[EvidenceID, ...] = Field(max_length=3)
+    explanation: Text
+    certainty: FindingCertainty
+    limitations: tuple[Text, ...] = Field(min_length=1, max_length=4)
+
+
 class HistoricalMatch(Contract):
     failure_id: str
     report_id: str
@@ -102,6 +126,7 @@ class ProviderInput(Contract):
     evidence: EvidenceCollection
     history: RetrievalResult
     source_category: str
+    findings: tuple[DiagnosticFinding, ...] = Field(default=(), max_length=9)
 
 
 class Usage(Contract):
@@ -175,6 +200,8 @@ class StageRecord(Contract):
 class InvestigationDocument(Contract):
     stages: tuple[StageRecord, ...]
     evidence: EvidenceCollection | None = None
+    findings: tuple[DiagnosticFinding, ...] = Field(default=(), max_length=9)
+    diagnosis_status: DiagnosisStatus | None = None
     history: RetrievalResult | None = None
     hypotheses: HypothesisBatch | None = None
     plans: tuple[ExperimentPlan, ...] = Field(default=(), max_length=4)

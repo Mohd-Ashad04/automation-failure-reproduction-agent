@@ -175,6 +175,7 @@ def test_ollama_endpoint_restricted(url):
 
 
 def test_invalid_provider_configuration(monkeypatch):
+    monkeypatch.delenv("AFRA_LLM_PROVIDER", raising=False)
     monkeypatch.setenv("AFRA_AI_PROVIDER", "paid")
     with pytest.raises(ValueError):
         configured_provider()

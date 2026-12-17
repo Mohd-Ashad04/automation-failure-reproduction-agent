@@ -1,5 +1,6 @@
 """API workflow, tenant isolation, approval, retrieval and bounded retries."""
 
+import json
 from pathlib import Path
 from uuid import uuid4
 
@@ -10,7 +11,7 @@ from sqlalchemy import event, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from afra.ai.providers import ProviderError, ProviderGateway
+from afra.ai.providers import MockModelProvider, ProviderError, ProviderGateway
 from afra.api.app import create_app
 from afra.db.models import Base, Investigation, OrganizationMembership, OrganizationRole
 from afra.db.rate_limits import sqlite_metadata
@@ -19,7 +20,8 @@ from afra.db.session import get_session
 
 @pytest_asyncio.fixture
 async def context(monkeypatch):
-    monkeypatch.setenv("AFRA_AI_PROVIDER", "mock")
+    monkeypatch.setenv("AFRA_LLM_PROVIDER", "mock")
+    monkeypatch.setenv("AFRA_LLM_MODEL", "mock-v1")
     monkeypatch.setenv("AFRA_JWT_SECRET", "synthetic-signing-key-" * 3)
     monkeypatch.setenv("AFRA_JWT_ISSUER", "test")
     monkeypatch.setenv("AFRA_JWT_AUDIENCE", "test")
@@ -95,6 +97,7 @@ async def test_full_api_workflow_history_idempotency_and_scope(context):
     assert created.status_code == 201, created.text
     run = created.json()
     assert run["status"] == "awaiting_approval"
+    assert run["document"]["diagnosis_status"] == "completed" and run["document"]["findings"]
     assert run["document"]["results"] == []
     matches = run["document"]["history"]["matches"]
     assert matches and all(m["report_id"] == historical["id"] for m in matches)
@@ -174,8 +177,6 @@ async def test_roles_cancellation_and_retry_budget(context):
 
 @pytest.mark.asyncio
 async def test_database_source_integrity_and_retry_recovery(context):
-    from afra.ai.providers import MockModelProvider
-
     client, app, factory = context
     a, b = await account(client, "a"), await account(client, "b")
     _, first = await upload(client, a)
@@ -192,9 +193,13 @@ async def test_database_source_integrity_and_retry_recovery(context):
     body = {"request_id": request_id, "failure_id": first["failures"][0]["id"]}
     run = (await client.post(path, headers=a, json=body)).json()
     assert run["status"] == "failed"
+    assert run["document"]["diagnosis_status"] == "unavailable"
+    assert run["document"]["report"]["deterministic_findings"] == run["document"]["findings"]
     app.state.investigation_provider = ProviderGateway(MockModelProvider())
     recovered = await client.post(f"/api/v1/investigations/{run['id']}/retry", headers=a)
     assert recovered.status_code == 200 and recovered.json()["status"] == "awaiting_approval"
+    assert recovered.json()["document"]["diagnosis_status"] == "completed"
+    assert recovered.json()["document"]["findings"] == run["document"]["findings"]
     async with factory() as session, session.begin():
         with pytest.raises(IntegrityError):
             async with session.begin_nested():
@@ -236,3 +241,42 @@ async def test_investigation_shared_quota_precedes_provider_and_parsing(context)
     assert (await client.post(path, headers=headers, json=body)).status_code == 201
     denied = await client.post(path, headers=headers, content=b"not-json")
     assert denied.status_code == 429 and "Retry-After" in denied.headers
+
+
+@pytest.mark.asyncio
+async def test_existing_foreign_citation_rejected_and_findings_persist(context):
+    client, app, _factory = context
+    first = await account(client, "first")
+    second = await account(client, "second")
+    _, foreign = await upload(client, second)
+
+    async def create(source, headers):
+        return await client.post(
+            f"/api/v1/reports/{source['id']}/investigations",
+            headers=headers,
+            json={"request_id": str(uuid4()), "failure_id": source["failures"][0]["id"]},
+        )
+
+    foreign_run = (await create(foreign, second)).json()
+    foreign_id = foreign_run["document"]["evidence"]["items"][0]["id"]
+
+    class ForeignCitationProvider:
+        async def generate(self, payload):
+            response = await MockModelProvider().generate(payload)
+            content = json.loads(response.content)
+            content["hypotheses"][0]["supporting"] = [foreign_id]
+            return response.model_copy(update={"content": json.dumps(content)})
+
+    app.state.investigation_provider = ProviderGateway(ForeignCitationProvider())
+    _, local = await upload(client, first)
+    run = (await create(local, first)).json()
+    path = "/api/v1/investigations/" + run["id"]
+    assert run["status"] == "failed"
+    assert run["document"]["stages"][2]["error_code"] == "INVALID_EVIDENCE_REFERENCE"
+    assert (await client.get(path + "/status", headers=first)).json()[
+        "diagnosis_status"
+    ] == "rejected"
+    report_response = await client.get(path + "/report", headers=first)
+    assert report_response.json()["report"]["deterministic_findings"] == run["document"]["findings"]
+    assert foreign_id not in report_response.text
+    assert (await client.get(path + "/report", headers=second)).status_code == 404

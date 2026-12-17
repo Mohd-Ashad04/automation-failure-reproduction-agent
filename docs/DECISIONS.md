@@ -1,5 +1,15 @@
 # AFRA Architectural Decision Records (ADRs)
 
+## Task 011 hybrid diagnosis (2026-12-17)
+
+Classify recorded symptoms inside the existing evidence stage and store findings
+in the existing investigation JSON. Provider diagnosis stays optional for
+obtaining these findings. Failed provider attempts remain retryable and report
+the findings without a hypothesis. The `ModelProvider` gateway keeps the same
+budgets and validation boundary. Opt-in Gemini uses the existing HTTP dependency,
+fixed HTTPS destination, reduced evidence projection and environment-only key.
+This preserves the migration chain and existing approval workflow.
+
 > **Document Status:** Authoritative Architectural Record
 > **Repository:** automation-failure-reproduction-agent-starter
 
