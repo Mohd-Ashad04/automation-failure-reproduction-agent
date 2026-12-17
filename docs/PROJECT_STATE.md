@@ -1,5 +1,14 @@
 # AFRA Project State & Health Ledger
 
+## Task 012 — controlled Playwright evaluation (2026-12-17)
+
+Eight paired Chromium faults and one withheld-error variant now replay through
+the existing intake and diagnostic pipeline. Two offline captures produced
+identical fixtures. Exact symptom sets matched 7/9 cases. The mock completed
+9/9 workflows, matched 6/9 diagnostic targets and correctly abstained in 1/3
+insufficient cases. Gemini was not exercised. See the
+[benchmark methodology and results](CONTROLLED_PLAYWRIGHT_EVALUATION.md).
+
 ## Task 011 — hybrid diagnostic foundation (2026-12-17)
 
 - The existing evidence stage now classifies recorded Playwright symptoms before

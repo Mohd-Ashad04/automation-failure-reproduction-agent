@@ -217,3 +217,9 @@ Live model evaluation, semantic grounding quality, calibrated confidence, broade
 historical datasets, complete trace/browser evidence, isolated runner execution,
 durable asynchronous jobs, in-flight cancellation and append-only attempt history
 remain future work. Public hosting and production readiness are not established.
+
+## Controlled browser benchmark
+
+For captured Playwright failures, paired controls, blind provider inputs and
+case-level scoring, see the [Task 012 evaluation](CONTROLLED_PLAYWRIGHT_EVALUATION.md).
+The earlier authored-message benchmark remains available for workflow regression.

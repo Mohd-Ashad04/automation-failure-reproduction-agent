@@ -1,5 +1,15 @@
 # AFRA Daily Engineering Log
 
+## 2026-12-17 — Task 012 controlled evaluation
+
+- Captured eight healthy/faulty browser pairs twice. The nine evaluation
+  inputs, including one evidence-withheld derivative, matched across captures.
+- Added a scoring oracle isolated from diagnostic inputs and five evaluation
+  regression tests. Both offline arms matched 7/9 symptom sets. The mock
+  completed all nine workflows and matched six diagnostic targets.
+- PostgreSQL-enabled regression passed 324 tests. SQLite passed 320 with four
+  PostgreSQL-only skips. Live Gemini was outside the verified configuration.
+
 ## 2026-12-17 — Task 011 hybrid diagnosis
 
 - Added independent rules for Playwright symptoms and preserved their findings

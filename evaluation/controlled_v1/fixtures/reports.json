@@ -1,0 +1,259 @@
+{
+  "P01": {
+    "suites": [
+      {
+        "title": "sample",
+        "specs": [
+          {
+            "title": "operation",
+            "file": "sample.spec",
+            "tests": [
+              {
+                "projectName": "chromium",
+                "status": "unexpected",
+                "results": [
+                  {
+                    "status": "failed",
+                    "errors": [
+                      {
+                        "message": "Locator.click: Timeout 4000ms exceeded.\nCall log:\n  - waiting for locator(\"#a\")"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "P02": {
+    "suites": [
+      {
+        "title": "sample",
+        "specs": [
+          {
+            "title": "operation",
+            "file": "sample.spec",
+            "tests": [
+              {
+                "projectName": "chromium",
+                "status": "unexpected",
+                "results": [
+                  {
+                    "status": "failed",
+                    "errors": [
+                      {
+                        "message": "Locator.click: Timeout 4000ms exceeded.\nCall log:\n  - waiting for locator(\"#a\")\n    - locator resolved to <button id=\"a\" hidden=\"\">Go</button>\n  - attempting click action\n    2 \u00d7 waiting for element to be visible, enabled and stable\n      - element is not visible\n    - retrying click action\n    - waiting 20ms\n    2 \u00d7 waiting for element to be visible, enabled and stable\n      - element is not visible\n    - retrying click action\n      - waiting 100ms\n    8 \u00d7 waiting for element to be visible, enabled and stable\n      - element is not visible\n    - retrying click action\n      - waiting 500ms"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "P03": {
+    "suites": [
+      {
+        "title": "sample",
+        "specs": [
+          {
+            "title": "operation",
+            "file": "sample.spec",
+            "tests": [
+              {
+                "projectName": "chromium",
+                "status": "unexpected",
+                "results": [
+                  {
+                    "status": "failed",
+                    "errors": [
+                      {
+                        "message": "Locator.click: Error: strict mode violation: locator(\"#a\") resolved to 2 elements:\n    1) <button id=\"a\">Go</button> aka get_by_role(\"button\", name=\"Go\").first\n    2) <button id=\"a\">Go</button> aka get_by_role(\"button\", name=\"Go\").nth(1)\n\nCall log:\n  - waiting for locator(\"#a\")"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "P04": {
+    "suites": [
+      {
+        "title": "sample",
+        "specs": [
+          {
+            "title": "operation",
+            "file": "sample.spec",
+            "tests": [
+              {
+                "projectName": "chromium",
+                "status": "unexpected",
+                "results": [
+                  {
+                    "status": "failed",
+                    "errors": [
+                      {
+                        "message": "Locator expected to have text 'Go'\nActual value: Wait \nCall log:\n  - Expect \"to_have_text\" locator(\"#a\") with timeout 4000ms\n  - waiting for locator(\"#a\")\n    12 \u00d7 locator resolved to <button id=\"a\">Wait</button>\n       - unexpected value \"Wait\"\n\nAria snapshot:\n- button \"Wait\""
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "P05": {
+    "suites": [
+      {
+        "title": "sample",
+        "specs": [
+          {
+            "title": "operation",
+            "file": "sample.spec",
+            "tests": [
+              {
+                "projectName": "chromium",
+                "status": "unexpected",
+                "results": [
+                  {
+                    "status": "failed",
+                    "errors": [
+                      {
+                        "message": "Page.goto: net::ERR_CONNECTION_REFUSED at http://afra.invalid/x\nCall log:\n  - navigating to \"http://afra.invalid/x\", waiting until \"load\""
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "P06": {
+    "suites": [
+      {
+        "title": "sample",
+        "specs": [
+          {
+            "title": "operation",
+            "file": "sample.spec",
+            "tests": [
+              {
+                "projectName": "chromium",
+                "status": "unexpected",
+                "results": [
+                  {
+                    "status": "failed",
+                    "errors": [
+                      {
+                        "message": "Locator.click: Target page, context or browser has been closed"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "P07": {
+    "suites": [
+      {
+        "title": "sample",
+        "specs": [
+          {
+            "title": "operation",
+            "file": "sample.spec",
+            "tests": [
+              {
+                "projectName": "chromium",
+                "status": "unexpected",
+                "results": [
+                  {
+                    "status": "failed",
+                    "errors": [
+                      {
+                        "message": "Page.evaluate: TypeError: Failed to fetch\n    at eval (eval at evaluate (:370:30), <anonymous>:1:20)\n    at UtilityScript.evaluate (<anonymous>:377:18)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "P08": {
+    "suites": [
+      {
+        "title": "sample",
+        "specs": [
+          {
+            "title": "operation",
+            "file": "sample.spec",
+            "tests": [
+              {
+                "projectName": "chromium",
+                "status": "unexpected",
+                "results": [
+                  {
+                    "status": "failed",
+                    "errors": [
+                      {
+                        "message": "Locator.click: Timeout 4000ms exceeded.\nCall log:\n  - waiting for locator(\"#a\")\n    - locator resolved to <button id=\"a\" disabled>Go</button>\n  - attempting click action\n    2 \u00d7 waiting for element to be visible, enabled and stable\n      - element is not enabled\n    - retrying click action\n    - waiting 20ms\n    2 \u00d7 waiting for element to be visible, enabled and stable\n      - element is not enabled\n    - retrying click action\n      - waiting 100ms\n    8 \u00d7 waiting for element to be visible, enabled and stable\n      - element is not enabled\n    - retrying click action\n      - waiting 500ms"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "P09": {
+    "suites": [
+      {
+        "title": "sample",
+        "specs": [
+          {
+            "title": "operation",
+            "file": "sample.spec",
+            "tests": [
+              {
+                "projectName": "chromium",
+                "status": "unexpected",
+                "results": [
+                  {
+                    "status": "failed",
+                    "errors": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

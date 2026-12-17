@@ -1,0 +1,42 @@
+{
+  "P01": {
+    "control": 1,
+    "fault": 0
+  },
+  "P02": {
+    "control": true,
+    "fault": false
+  },
+  "P03": {
+    "control": 1,
+    "fault": 2
+  },
+  "P04": {
+    "control": "Go",
+    "fault": "Wait"
+  },
+  "P05": {
+    "control": "ready",
+    "fault": [
+      "net::ERR_CONNECTION_REFUSED"
+    ]
+  },
+  "P06": {
+    "control": false,
+    "fault": true
+  },
+  "P07": {
+    "control": "ready",
+    "fault": [
+      "net::ERR_CONNECTION_REFUSED"
+    ]
+  },
+  "P08": {
+    "control": true,
+    "fault": false
+  },
+  "P09": {
+    "control": "Go",
+    "fault": "Wait"
+  }
+}

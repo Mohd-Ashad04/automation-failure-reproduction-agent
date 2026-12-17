@@ -10,7 +10,7 @@
 |---|---|
 | Day 1 backend foundation | Verified through Task 008, including SQLite and PostgreSQL, authentication, tenant isolation, shared abuse limits, and Playwright report ingestion. See [project state](PROJECT_STATE.md) for evidence and limitations. |
 | Day 1 frontend and remaining deployment controls | Frontend pending. Task 009 adds private HTTPS, health/readiness, host/CORS controls, protected configuration, logs and backup/restore. Public hosting and unattended operations remain pending. |
-| Day 2 AI and retrieval | Tasks 010–011 established sequential investigation, symptom classification and opt-in Gemini. Live model evaluation, broader labeled evidence and semantic retrieval remain pending. |
+| Day 2 AI and retrieval | Tasks 010–011 established sequential investigation, symptom classification and opt-in Gemini. Task 012 verified offline evaluation on eight controlled browser faults and one withheld-error variant. Next, address the assertion and locator misclassifications and evaluate on fresh held-out cases. Live model evaluation, broader labeled evidence and semantic retrieval remain pending. |
 | Day 3 runner, reporting, packaging, and deployment | Structured investigation reporting is implemented. Browser reproduction runner and public deployment remain pending and gated on security verification. |
 
 ---
